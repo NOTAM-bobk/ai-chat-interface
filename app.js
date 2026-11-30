@@ -53,7 +53,7 @@ composerEl.addEventListener("submit", (event) => {
   promptEl.value = "";
   autosize();
   syncSendState();
-  reply(text);
+  reply();
 });
 
 micEl.addEventListener("click", () => {
@@ -134,7 +134,7 @@ const replies = [
 
 let replyIndex = 0;
 
-function reply(userText) {
+function reply() {
   const row = document.createElement("div");
   row.className = "msg assistant";
   row.innerHTML = mascotMarkup;
@@ -146,7 +146,7 @@ function reply(userText) {
   threadEl.append(row);
   threadEl.scrollTop = threadEl.scrollHeight;
 
-  const answer = `${replies[replyIndex++ % replies.length]}${userText.length > 60 ? "" : ""}`;
+  const answer = replies[replyIndex++ % replies.length];
 
   window.setTimeout(() => {
     bubble.textContent = answer;
