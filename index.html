@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Aurora — AI chat</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="glow" aria-hidden="true"></div>
+
+    <header class="topbar">
+      <div class="streak" title="23 day streak">
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="flame">
+          <path
+            d="M12 2c.6 3.1 2.6 4.2 4 5.9A7.2 7.2 0 0 1 17.8 14a5.8 5.8 0 0 1-11.6 0c0-2 .8-3.6 1.9-5.2.5 1 1 1.6 1.7 2 .6-3.2 1.4-6.4 2.2-8.8Z"
+          />
+        </svg>
+        <span>23</span>
+      </div>
+      <div class="week" id="week" aria-label="Activity this week"></div>
+      <button class="new-chat" id="newChat" type="button" hidden>New chat</button>
+    </header>
+
+    <main class="shell">
+      <section class="hero" id="hero">
+        <h1>What can I help build?</h1>
+
+        <div class="context">
+          <div class="mascot" aria-hidden="true">
+            <svg viewBox="0 0 32 32">
+              <rect x="5" y="8" width="22" height="17" rx="5" fill="none" stroke="currentColor" stroke-width="1.8" />
+              <path d="M16 4v4M11 25v3M21 25v3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+              <path d="M11.5 14.5l2.2 2.2M13.7 14.5l-2.2 2.2M18.3 14.5l2.2 2.2M20.5 14.5l-2.2 2.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+              <path d="M13 20.5c1.8 1.2 4.2 1.2 6 0" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+            </svg>
+          </div>
+
+          <button class="chip" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M8 4h8v4h4v12H4V8h4V4Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" />
+            </svg>
+            <span>Aurora</span>
+            <svg viewBox="0 0 24 24" class="chev" aria-hidden="true">
+              <path d="M7 10l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </button>
+
+          <button class="chip" type="button">
+            <span>main</span>
+            <svg viewBox="0 0 24 24" class="chev" aria-hidden="true">
+              <path d="M7 10l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </button>
+        </div>
+
+        <div class="suggestion">
+          <div class="suggestion-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3Z" fill="currentColor" />
+              <path d="M18.5 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8.8-2.2Z" fill="currentColor" opacity=".65" />
+            </svg>
+          </div>
+          <div class="suggestion-text">
+            <p class="suggestion-title">Design a landing page <span class="tag">New</span></p>
+            <p class="suggestion-sub">A clean, responsive marketing page from a single prompt.</p>
+          </div>
+          <button class="suggestion-action" id="tryPrompt" type="button">Try it</button>
+        </div>
+      </section>
+
+      <section class="thread" id="thread" aria-live="polite" aria-label="Conversation"></section>
+
+      <form class="composer" id="composer">
+        <label class="sr-only" for="prompt">Message</label>
+        <textarea
+          id="prompt"
+          rows="1"
+          placeholder="Ask anything, or describe what to build…"
+          autocomplete="off"
+        ></textarea>
+
+        <div class="composer-bar">
+          <div class="bar-left">
+            <button class="icon-btn" id="attach" type="button" aria-label="Attach a file">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+              </svg>
+            </button>
+
+            <div class="modes" role="group" aria-label="Mode">
+              <button class="mode is-active" type="button" aria-pressed="true">Build</button>
+              <button class="mode" type="button" aria-pressed="false">Plan</button>
+              <button class="mode" type="button" aria-pressed="false">Mission</button>
+              <button class="mode" type="button" aria-pressed="false">Skills</button>
+            </div>
+
+            <button class="model" type="button">
+              <span>Powerful High</span>
+              <svg viewBox="0 0 24 24" class="chev" aria-hidden="true">
+                <path d="M7 10l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </button>
+          </div>
+
+          <div class="bar-right">
+            <button class="icon-btn" id="mic" type="button" aria-label="Use voice input" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="9" y="3" width="6" height="11" rx="3" fill="none" stroke="currentColor" stroke-width="1.7" />
+                <path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+              </svg>
+            </button>
+            <button class="send" id="send" type="submit" aria-label="Send message" disabled>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 19V5M6 11l6-6 6 6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </button>
+          </div>
+        </div>
+      </form>
+
+      <p class="foot">Interface demo · replies are simulated</p>
+    </main>
+
+    <script src="app.js"></script>
+  </body>
+</html>
