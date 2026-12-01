@@ -67,6 +67,7 @@ export function ModelMenu({ value, onChange, variant = "text" }: ModelMenuProps)
       setActiveIndex(MODELS.length - 1);
     } else if (event.key === "Tab") {
       setOpen(false);
+      triggerRef.current?.focus();
     }
   }
 

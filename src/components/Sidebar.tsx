@@ -143,6 +143,14 @@ export function Sidebar({
             placeholder="Search chats"
             aria-label="Search chats"
             onChange={(event) => setQuery(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key !== "Escape") return;
+              event.stopPropagation();
+              if (query) {
+                event.preventDefault();
+                setQuery("");
+              }
+            }}
           />
         </div>
 
@@ -173,6 +181,7 @@ export function Sidebar({
                               event.currentTarget.blur();
                             }
                             if (event.key === "Escape") {
+                              event.stopPropagation();
                               cancelledRef.current = true;
                               event.currentTarget.blur();
                             }

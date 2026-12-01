@@ -1,7 +1,6 @@
 import { CloseIcon } from "./icons";
 
 export interface ToastData {
-  id: number;
   message: string;
 }
 

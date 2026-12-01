@@ -63,7 +63,7 @@ export default function App() {
   }, []);
 
   function notify(message: string) {
-    setToast({ id: Date.now(), message });
+    setToast({ message });
   }
 
   function sendMessage() {
@@ -143,7 +143,7 @@ export default function App() {
         activeId: previous.activeId === id ? (remaining[0]?.id ?? null) : previous.activeId,
       };
     });
-    setToast({ id: Date.now(), message: "Chat deleted", deletedChat: snapshot });
+    setToast({ message: "Chat deleted", deletedChat: snapshot });
     if (state.activeId === id && !sidebarOpen) {
       window.setTimeout(() => textareaRef.current?.focus(), 0);
     }
@@ -152,10 +152,11 @@ export default function App() {
   function undoDelete() {
     if (!toast?.deletedChat) return;
     const chat = toast.deletedChat;
+    const keepActiveStream = streamingId !== null && streamingChatId !== chat.id;
     setState((previous) => ({
       ...previous,
       chats: [chat, ...previous.chats.filter((item) => item.id !== chat.id)],
-      activeId: chat.id,
+      activeId: keepActiveStream ? previous.activeId : chat.id,
     }));
     setToast(null);
   }
