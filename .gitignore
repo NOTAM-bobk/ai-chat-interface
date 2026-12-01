@@ -1,2 +1,10 @@
-server.log
+node_modules
+dist
+dist-ssr
+.vercel
+.env
+.env.*
+*.local
 .DS_Store
+npm-debug.log*
+dev.log

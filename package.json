@@ -1,9 +1,29 @@
 {
   "name": "ai-chat-interface",
-  "version": "1.0.0",
   "private": true,
-  "description": "A clean, minimal AI chat interface.",
+  "version": "2.0.0",
+  "type": "module",
+  "description": "Aurora — a clean, minimal AI chat interface built with React.",
   "scripts": {
-    "start": "node server.js"
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.1.2",
+    "@types/react-dom": "^19.1.2",
+    "@vitejs/plugin-react": "^4.4.1",
+    "typescript": "~5.8.3",
+    "vite": "^6.3.5",
+    "vitest": "^5.1.2"
   }
 }
