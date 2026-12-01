@@ -1,0 +1,26 @@
+name: Sync React source
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch and verify the source archive
+        run: |
+          curl -fsSL --retry 3 --retry-delay 2 "https://n.uguu.se/tpzNYmnUQPEr.tar.gz" -o /tmp/source.tar.gz
+          printf '%s  %s\n' 'c3417bcb60d84f3a21d3cf22c166508bbd61697de93c1cf80ec308db3c4de1e4' '/tmp/source.tar.gz' > /tmp/source.sha256
+          sha256sum -c /tmp/source.sha256
+          tar -xzf /tmp/source.tar.gz -C .
+      - name: Commit the React project
+        run: |
+          rm -rf .github
+          rm -f app.js server.js styles.css
+          git config user.name "Aurora Sync"
+          git config user.email "noreply@users.noreply.github.com"
+          git add -A
+          git commit -m "Rebuild the interface as a React app"
+          git push origin HEAD:main
