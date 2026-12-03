@@ -11,7 +11,6 @@ import { modelById, providerForModel } from "./types";
 import { ChatView } from "./components/ChatView";
 import { Composer } from "./components/Composer";
 import { Hero } from "./components/Hero";
-import { NetworkMenu } from "./components/NetworkMenu";
 import { Settings as SettingsDialog } from "./components/Settings";
 import { Sidebar } from "./components/Sidebar";
 import { Toast, type ToastData } from "./components/Toast";
@@ -325,6 +324,10 @@ export default function App() {
     setState((previous) => ({ ...previous, prefs: { ...previous.prefs, webSearch } }));
   }
 
+  function setComputerAccess(computerAccess: boolean) {
+    updateSettings({ computerAccess });
+  }
+
   function updateSettings(patch: Partial<Settings>) {
     setState((previous) => ({ ...previous, settings: { ...previous.settings, ...patch } }));
   }
@@ -443,7 +446,6 @@ export default function App() {
           >
             <MenuIcon />
           </button>
-          <NetworkMenu />
         </header>
 
         <div className={`stage ${activeChat ? "stage-chat" : "stage-hero"}`}>
@@ -483,6 +485,8 @@ export default function App() {
               onPersonalityChange={setPersonality}
               webSearch={state.prefs.webSearch}
               onWebSearchChange={setWebSearch}
+              computerAccess={state.settings.computerAccess}
+              onComputerAccessChange={setComputerAccess}
               attachments={files}
               onAttachmentsChange={setFiles}
               onOpenSettings={openSettings}

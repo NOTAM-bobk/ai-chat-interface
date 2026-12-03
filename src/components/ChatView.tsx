@@ -8,7 +8,6 @@ import {
   CopyIcon,
   DownloadIcon,
   GlobeIcon,
-  Mascot,
   RefreshIcon,
   ShareIcon,
   TrashIcon,
@@ -145,11 +144,6 @@ export function ChatView({
           const isLast = index === chat.messages.length - 1;
           return (
             <article className={`msg msg--${message.role}`} key={message.id}>
-              {message.role === "assistant" ? (
-                <div className="avatar" aria-hidden="true">
-                  <Mascot />
-                </div>
-              ) : null}
               <div className="msg-body">
                 <div className="bubble" title={formatFullDate(message.createdAt)}>
                   {message.role === "assistant" ? (

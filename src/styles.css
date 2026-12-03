@@ -940,24 +940,6 @@ kbd {
   max-width: 78%;
 }
 
-.avatar {
-  flex: none;
-  width: 30px;
-  height: 30px;
-  border-radius: 9px;
-  display: grid;
-  place-items: center;
-  color: #e8e4dc;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.02));
-  border: 1px solid var(--line);
-  margin-top: 2px;
-}
-
-.avatar svg {
-  width: 18px;
-  height: 18px;
-}
-
 .bubble {
   min-width: 0;
   max-width: 100%;

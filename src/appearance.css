@@ -117,7 +117,6 @@
 
 [data-theme="light"] .brand-mark,
 [data-theme="light"] .mascot,
-[data-theme="light"] .avatar,
 [data-theme="light"] .suggestion-icon {
   color: #33333b;
   background: linear-gradient(180deg, rgba(22, 22, 28, 0.06), rgba(22, 22, 28, 0.02));
@@ -194,7 +193,6 @@
 
 [data-theme="light"] .network-trigger {
   background: #ffffff;
-  box-shadow: 0 1px 2px rgba(22, 22, 28, 0.06);
 }
 
 [data-theme="light"] .hero h1 {
@@ -450,11 +448,7 @@
 /* ---------- math:class network ---------- */
 
 .network {
-  position: absolute;
-  left: 14px;
-  top: 50%;
-  transform: translateY(-50%);
-  z-index: 45;
+  position: relative;
 }
 
 .network-trigger {
@@ -465,11 +459,10 @@
   padding: 0 9px;
   border-radius: 10px;
   border: 1px solid var(--hairline-2);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.02));
+  background: rgba(255, 255, 255, 0.04);
   color: var(--ink);
   font-size: 12px;
   font-weight: 500;
-  letter-spacing: -0.005em;
   white-space: nowrap;
   transition: background 0.15s ease, border-color 0.15s ease;
 }
@@ -507,7 +500,6 @@
   border-radius: 16px;
   border: 1px solid var(--hairline-2);
   background: var(--panel-2);
-  box-shadow: 0 30px 70px rgba(0, 0, 0, 0.55);
   animation: menuIn 0.16s ease-out both;
 }
 
@@ -518,10 +510,8 @@
 }
 
 .network-menu-title {
-  font-size: 10.5px;
-  font-weight: 600;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
+  font-size: 12px;
+  font-weight: 500;
   color: var(--ink-soft);
 }
 

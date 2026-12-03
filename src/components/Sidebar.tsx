@@ -5,13 +5,13 @@ import {
   CloseIcon,
   DownloadIcon,
   GearIcon,
-  Mascot,
   MoreIcon,
   PencilIcon,
   PlusIcon,
   SearchIcon,
   TrashIcon,
 } from "./icons";
+import { NetworkMenu } from "./NetworkMenu";
 
 interface SidebarProps {
   chats: Chat[];
@@ -171,11 +171,7 @@ export function Sidebar({
     >
       <div className="sidebar-inner">
         <div className="sidebar-head">
-          <div className="brand">
-            <span className="brand-mark" aria-hidden="true">
-              <Mascot />
-            </span>
-          </div>
+          <NetworkMenu />
           <button
             ref={closeRef}
             type="button"

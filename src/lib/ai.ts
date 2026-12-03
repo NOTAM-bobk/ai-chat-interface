@@ -185,7 +185,7 @@ export function streamReply(options: StreamReplyOptions): Promise<string> {
     messages,
     signal: options.signal,
     onDelta: options.onDelta,
-    model: model.apiName || undefined,
+    model: model.apiName,
   });
 }
 
@@ -389,10 +389,10 @@ async function groqError(response: Response): Promise<AiError> {
   if (response.status === 429) {
     return new AiError(detail || "Groq is rate limited.", { status: 429, retryAfterSeconds });
   }
-  return new AiError(detail || "Groq couldn’t answer that request.", {
-    status: response.status,
-    retryAfterSeconds,
-  });
+  return new AiError(
+    detail || `Groq couldn’t answer that request (HTTP ${response.status}). Try again or pick another model.`,
+    { status: response.status, retryAfterSeconds },
+  );
 }
 
 interface GroqOptions {
@@ -453,6 +453,12 @@ async function streamGroq({ messages, system, signal, onDelta, model, temperatur
 
   if (!response.ok) throw await groqError(response);
   if (!response.body) throw new AiError("Groq returned an empty response. Try again.");
+  const contentType = response.headers.get("content-type") ?? "";
+  if (!contentType.includes("text/event-stream")) {
+    throw new AiError(
+      "Groq isn’t reachable from this deployment. Add GROQ_API_KEY to the Worker, or pick Puter Auto.",
+    );
+  }
 
   const reader = response.body.getReader();
   const decoder = new TextDecoder();

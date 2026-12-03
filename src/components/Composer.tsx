@@ -15,7 +15,15 @@ import {
   personalityById,
 } from "../types";
 import { MAX_ATTACHMENTS, formatBytes, readAttachment } from "../lib/attachments";
-import { ArrowUpIcon, GlobeIcon, MicIcon, PlusIcon, StopIcon, XIcon } from "./icons";
+import {
+  ArrowUpIcon,
+  GlobeIcon,
+  MicIcon,
+  PlusIcon,
+  PromptIcon,
+  StopIcon,
+  XIcon,
+} from "./icons";
 import { MenuItem, Popover } from "./Menu";
 
 interface SpeechAlternative {
@@ -66,6 +74,8 @@ interface ComposerProps {
   onPersonalityChange: (personality: Personality) => void;
   webSearch: boolean;
   onWebSearchChange: (enabled: boolean) => void;
+  computerAccess: boolean;
+  onComputerAccessChange: (computerAccess: boolean) => void;
   attachments: Attachment[];
   onAttachmentsChange: (attachments: Attachment[]) => void;
   onOpenSettings: () => void;
@@ -85,6 +95,8 @@ export function Composer({
   onPersonalityChange,
   webSearch,
   onWebSearchChange,
+  computerAccess,
+  onComputerAccessChange,
   attachments,
   onAttachmentsChange,
   onOpenSettings,
@@ -356,7 +368,7 @@ export function Composer({
             label={voice.name}
             title="Personality"
             className="picker--personality"
-            icon={<span className="personality-glyph" aria-hidden="true">◍</span>}
+            icon={<PromptIcon />}
           >
             {(close) => (
               <div className="picker-list">
@@ -385,6 +397,17 @@ export function Composer({
             onClick={() => onWebSearchChange(!webSearch)}
           >
             <GlobeIcon />
+          </button>
+
+          <button
+            type="button"
+            className={`icon-btn web${computerAccess ? " is-on" : ""}`}
+            aria-label="Run code in a sandbox"
+            aria-pressed={computerAccess}
+            title={computerAccess ? "Sandbox code is on" : "Run code in a sandbox"}
+            onClick={() => onComputerAccessChange(!computerAccess)}
+          >
+            <PromptIcon />
           </button>
         </div>
 
@@ -423,6 +446,12 @@ export function Composer({
       {webSearch ? (
         <p className="composer-hint">
           <GlobeIcon /> Web search is on — this will be looked up before answering.
+        </p>
+      ) : null}
+
+      {computerAccess ? (
+        <p className="composer-hint">
+          <PromptIcon /> Sandbox code is on — replies may run short scripts to check their work.
         </p>
       ) : null}
     </form>
