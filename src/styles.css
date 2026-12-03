@@ -15,7 +15,7 @@
   --text: #e9edf2;
   --text-2: #c4cbd4;
   --muted: #8b939e;
-  --muted-2: #737c88;
+  --muted-2: #808894;
   --accent: #7fa6f2;
   --accent-ink: #0b1118;
   --accent-soft: rgba(127, 166, 242, 0.12);
@@ -304,13 +304,6 @@ a:hover {
   opacity: 0.6;
 }
 
-.chip-icon {
-  width: 14px;
-  height: 14px;
-  opacity: 0.7;
-  stroke-width: 1.5;
-}
-
 /* ---------- sidebar ---------------------------------------------------- */
 
 .sidebar {
@@ -399,7 +392,8 @@ a:hover {
 }
 
 .search:focus-within {
-  border-color: var(--line-2);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
 .search svg {
@@ -1025,7 +1019,7 @@ a:hover {
 }
 
 .msg-actions .icon-btn {
-  opacity: 0;
+  opacity: 0.55;
   transition: opacity 0.12s var(--ease);
 }
 
@@ -1203,8 +1197,9 @@ a:hover {
 }
 
 .composer:focus-within {
-  border-color: rgba(127, 166, 242, 0.45);
+  border-color: var(--accent);
   background: var(--surface-2);
+  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
 .composer textarea {
@@ -1291,8 +1286,8 @@ a:hover {
   flex: none;
   display: inline-grid;
   place-items: center;
-  width: 20px;
-  height: 20px;
+  width: 24px;
+  height: 24px;
   border-radius: 4px;
   color: var(--muted-2);
 }
@@ -1967,27 +1962,6 @@ dialog::backdrop {
 
 .pref-sub .settings-label {
   font-size: 12.5px;
-}
-
-.pref-input {
-  width: 100%;
-  height: 34px;
-  margin-top: 8px;
-  padding: 0 11px;
-  border-radius: var(--r-control);
-  border: 1px solid var(--line-2);
-  background: var(--bg);
-  font-size: 13px;
-  outline: 0;
-  transition: border-color 0.14s var(--ease);
-}
-
-.pref-input:focus {
-  border-color: var(--accent);
-}
-
-.pref-input::placeholder {
-  color: var(--muted-2);
 }
 
 .pref-textarea {

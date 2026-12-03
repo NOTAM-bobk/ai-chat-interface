@@ -132,7 +132,6 @@ describe("chat storage", () => {
         systemPrompt: "Be brief.",
         geminiKey: "AIza-test",
         notifyReplies: true,
-        userName: "Ben",
         computerAccess: true,
       },
     };

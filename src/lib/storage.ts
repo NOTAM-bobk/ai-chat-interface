@@ -151,7 +151,6 @@ function sanitizeSettings(value: unknown): Settings {
     systemPrompt: typeof value.systemPrompt === "string" ? value.systemPrompt.slice(0, 4000) : "",
     geminiKey: typeof value.geminiKey === "string" ? value.geminiKey.trim().slice(0, 300) : "",
     notifyReplies: value.notifyReplies !== false,
-    userName: typeof value.userName === "string" ? value.userName.trim().slice(0, 40) : "",
     computerAccess: value.computerAccess === true,
   };
 }

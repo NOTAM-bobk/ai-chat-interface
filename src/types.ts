@@ -208,8 +208,6 @@ export interface Settings {
   systemPrompt: string;
   geminiKey: string;
   notifyReplies: boolean;
-  /** Shown in the welcome heading when set. */
-  userName: string;
   /** Lets the model run short scripts in the sandbox. */
   computerAccess: boolean;
 }
@@ -222,7 +220,6 @@ export const DEFAULT_SETTINGS: Settings = {
   systemPrompt: "",
   geminiKey: "",
   notifyReplies: true,
-  userName: "",
   computerAccess: false,
 };
 
