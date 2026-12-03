@@ -99,12 +99,9 @@
 [data-theme="light"] .picker-btn:hover,
 [data-theme="light"] .picker-btn.is-open,
 [data-theme="light"] .chat-item:hover,
-[data-theme="light"] .picker-list button:hover,
-[data-theme="light"] .network-item:hover,
 [data-theme="light"] .share-option:hover,
 [data-theme="light"] .settings-nav-btn:hover,
-[data-theme="light"] .setting-option:hover,
-[data-theme="light"] .chat-menu-item:hover {
+[data-theme="light"] .setting-option:hover {
   background: var(--surface-2);
 }
 
@@ -114,10 +111,6 @@
 
 [data-theme="light"] .segment.is-active {
   background: rgba(18, 30, 44, 0.06);
-}
-
-[data-theme="light"] .network-item:hover {
-  background: rgba(18, 30, 44, 0.05);
 }
 
 [data-theme="light"] dialog::backdrop {
