@@ -183,14 +183,13 @@ export const DEFAULT_PREFS: Prefs = {
 
 export type Theme = "dark" | "light";
 
-export type AccentId = "sand" | "violet" | "mint" | "rose" | "sky";
+export type AccentId = "ink" | "moss" | "clay" | "plum";
 
 export const ACCENTS: { id: AccentId; name: string }[] = [
-  { id: "sand", name: "Sand" },
-  { id: "violet", name: "Violet" },
-  { id: "mint", name: "Mint" },
-  { id: "rose", name: "Rose" },
-  { id: "sky", name: "Sky" },
+  { id: "ink", name: "Ink" },
+  { id: "moss", name: "Moss" },
+  { id: "clay", name: "Clay" },
+  { id: "plum", name: "Plum" },
 ];
 
 export type MessageWidth = "narrow" | "normal" | "wide";
@@ -217,7 +216,7 @@ export interface Settings {
 
 export const DEFAULT_SETTINGS: Settings = {
   theme: "dark",
-  accent: "sand",
+  accent: "ink",
   width: "normal",
   reduceMotion: false,
   systemPrompt: "",
@@ -235,37 +234,3 @@ export interface PersistedState {
   prefs: Prefs;
   settings: Settings;
 }
-
-export interface Suggestion {
-  title: string;
-  description: string;
-  prompt: string;
-  icon: "spark" | "layout" | "bug" | "rocket";
-}
-
-export const SUGGESTIONS: Suggestion[] = [
-  {
-    title: "Design a landing page",
-    description: "A clean page from a single prompt.",
-    prompt: "Design a clean, responsive landing page for a small product studio.",
-    icon: "layout",
-  },
-  {
-    title: "Explain a codebase",
-    description: "Walk through the structure and the risky parts.",
-    prompt: "Explain how a typical React app is structured, and what to look at first.",
-    icon: "spark",
-  },
-  {
-    title: "Plan a two-week launch",
-    description: "A week-by-week checklist from build to ship.",
-    prompt: "Plan a two-week launch for a small product, from build to announcement.",
-    icon: "rocket",
-  },
-  {
-    title: "Debug a flaky test",
-    description: "Find the cause instead of guessing at it.",
-    prompt: "A React test fails only in CI. How should I debug it?",
-    icon: "bug",
-  },
-];

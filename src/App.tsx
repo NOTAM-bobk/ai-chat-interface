@@ -399,11 +399,6 @@ export default function App() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  function applySuggestion(prompt: string) {
-    setDraft(prompt);
-    textareaRef.current?.focus();
-  }
-
   return (
     <div className={`app${activeChat ? " is-chatting" : ""}`}>
       <Sidebar
@@ -462,12 +457,7 @@ export default function App() {
             />
           ) : (
             <div className="hero-scroll">
-              <Hero
-                modelId={state.prefs.model}
-                userName={state.settings.userName}
-                onOpenSettings={openSettings}
-                onSuggestion={applySuggestion}
-              />
+              <Hero modelId={state.prefs.model} onOpenSettings={openSettings} />
             </div>
           )}
 

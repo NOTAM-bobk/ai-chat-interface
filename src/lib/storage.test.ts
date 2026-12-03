@@ -126,7 +126,7 @@ describe("chat storage", () => {
       },
       settings: {
         theme: "light",
-        accent: "mint",
+        accent: "moss",
         width: "wide",
         reduceMotion: true,
         systemPrompt: "Be brief.",

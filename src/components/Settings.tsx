@@ -3,7 +3,6 @@ import type { AccentId, Settings, Theme } from "../types";
 import { ACCENTS, MODELS, WIDTHS } from "../types";
 import { COMPUTER_RUNS_PER_HOUR, COMPUTER_STEPS_PER_REPLY, computerBudget } from "../lib/computer";
 import { loadPuter, type PuterUser } from "../lib/puter";
-import { welcomeLines } from "../lib/welcome";
 import {
   BellIcon,
   CheckIcon,
@@ -15,7 +14,6 @@ import {
   GearIcon,
   KeyIcon,
   PaletteIcon,
-  PencilIcon,
   PromptIcon,
   SparkIcon,
   TrashIcon,
@@ -29,10 +27,9 @@ type AccountState =
 
 type GroqState = "checking" | "configured" | "missing" | "unreachable";
 
-type SectionId = "you" | "ai" | "keys" | "appearance" | "prompt" | "notifications" | "data";
+type SectionId = "ai" | "keys" | "appearance" | "prompt" | "notifications" | "data";
 
 const SECTIONS: { id: SectionId; label: string; icon: ReactNode }[] = [
-  { id: "you", label: "You", icon: <PencilIcon /> },
   { id: "ai", label: "AI provider", icon: <SparkIcon /> },
   { id: "keys", label: "API keys", icon: <KeyIcon /> },
   { id: "appearance", label: "Appearance", icon: <PaletteIcon /> },
@@ -42,11 +39,10 @@ const SECTIONS: { id: SectionId; label: string; icon: ReactNode }[] = [
 ];
 
 const SWATCH: Record<AccentId, string> = {
-  sand: "#e8e2d5",
-  violet: "#8b7cf6",
-  mint: "#67d6a8",
-  rose: "#f2779a",
-  sky: "#5aa9f0",
+  ink: "#7fa6f2",
+  moss: "#93c4a8",
+  clay: "#dda489",
+  plum: "#bda4e9",
 };
 
 interface SettingsProps {
@@ -278,31 +274,6 @@ export function Settings({
           </nav>
 
           <div className="settings-panel">
-            {section === "you" ? (
-              <section className="settings-section" aria-label="You">
-                <p className="settings-label">Your name</p>
-                <p className="settings-note">
-                  It is used in the welcome heading, saved in this browser, and never sent to a provider.
-                </p>
-                <label className="sr-only" htmlFor="user-name">
-                  Your name
-                </label>
-                <input
-                  id="user-name"
-                  className="pref-input"
-                  value={settings.userName}
-                  maxLength={40}
-                  placeholder="Your name"
-                  autoComplete="given-name"
-                  onChange={(event) => onSettingsChange({ userName: event.target.value })}
-                />
-                <p className="pref-hint">
-                  {settings.userName.trim()
-                    ? `The welcome screen will say “${welcomeLines(settings.userName, 0).title}” and address you by name as it rotates.`
-                    : "Leave it empty for plain greetings like “Good evening” and “How can I help?”."}
-                </p>
-              </section>
-            ) : null}
 
             {section === "ai" ? (
               <section className="settings-section" aria-label="AI provider">
