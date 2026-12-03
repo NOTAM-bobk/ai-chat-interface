@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { PersistedState } from "../types";
-import { DEFAULT_SETTINGS } from "../types";
+import { DEFAULT_PREFS, DEFAULT_SETTINGS } from "../types";
 
 const memory = new Map<string, string>();
 const storage: Storage = {
@@ -42,7 +42,7 @@ describe("chat storage", () => {
       chats: [],
       activity: [],
       activeId: null,
-      prefs: { mode: "Build", provider: "puter" },
+      prefs: DEFAULT_PREFS,
       settings: DEFAULT_SETTINGS,
     });
   });
@@ -78,7 +78,13 @@ describe("chat storage", () => {
     expect(state.chats[0].messages[2]).toMatchObject({ content: "Partial answer", stopped: true });
     expect(state.chats[0].messages[2].pending).toBeUndefined();
     expect(state.activity).toEqual(["2026-11-30"]);
-    expect(state.prefs).toEqual({ mode: "Plan", provider: "groq" });
+    expect(state.prefs).toEqual({
+      mode: "Plan",
+      provider: "groq",
+      model: "groq:openai/gpt-oss-120b",
+      personality: "balanced",
+      webSearch: false,
+    });
   });
 
   it("clears a missing active chat and falls back for invalid preferences", () => {
@@ -95,7 +101,7 @@ describe("chat storage", () => {
 
     const state = loadState();
     expect(state.activeId).toBeNull();
-    expect(state.prefs).toEqual({ mode: "Build", provider: "puter" });
+    expect(state.prefs).toEqual(DEFAULT_PREFS);
     expect(state.settings).toEqual(DEFAULT_SETTINGS);
   });
 
@@ -113,7 +119,13 @@ describe("chat storage", () => {
       ],
       activity: ["2026-11-30"],
       activeId: "c1",
-      prefs: { mode: "Plan", provider: "groq" },
+      prefs: {
+        mode: "Plan",
+        provider: "groq",
+        model: "groq:llama-3.3-70b-versatile",
+        personality: "engineer",
+        webSearch: true,
+      },
       settings: {
         theme: "light",
         accent: "mint",
@@ -122,6 +134,8 @@ describe("chat storage", () => {
         systemPrompt: "Be brief.",
         geminiKey: "AIza-test",
         notifyReplies: true,
+        userName: "Ben",
+        computerAccess: true,
       },
     };
 
@@ -153,7 +167,13 @@ describe("chat storage", () => {
     expect(state.chats).toHaveLength(1);
     expect(state.chats[0].title).toBe("From v2");
     expect(state.activeId).toBe("old");
-    expect(state.prefs).toEqual({ mode: "Mission", provider: "puter" });
+    expect(state.prefs).toEqual({
+      mode: "Mission",
+      provider: "puter",
+      model: "puter:auto",
+      personality: "balanced",
+      webSearch: false,
+    });
     expect(storage.getItem(LEGACY_STORAGE_KEY)).toBeNull();
     expect(storage.getItem(STORAGE_KEY)).not.toBeNull();
   });

@@ -1,17 +1,27 @@
 import { useEffect, useRef, useState } from "react";
-import type { Chat, Message, Mode, Provider } from "../types";
-import { providerName } from "../types";
+import type { Chat, Message, Mode } from "../types";
+import { modelName } from "../types";
 import { formatClock, formatFullDate } from "../lib/dates";
 import { copyText } from "../lib/utils";
-import { CheckIcon, CopyIcon, DownloadIcon, Mascot, RefreshIcon, ShareIcon, TrashIcon } from "./icons";
+import {
+  CheckIcon,
+  CopyIcon,
+  DownloadIcon,
+  GlobeIcon,
+  Mascot,
+  RefreshIcon,
+  ShareIcon,
+  TrashIcon,
+} from "./icons";
 import { RichText } from "./RichText";
 import { ShareDialog } from "./ShareDialog";
 
 interface ChatViewProps {
   chat: Chat;
   streamingId: string | null;
+  searchingId: string | null;
   mode: Mode;
-  provider: Provider;
+  modelId: string;
   onRegenerate: (messageId: string) => void;
   onExport: () => void;
   onDelete: () => void;
@@ -21,8 +31,9 @@ interface ChatViewProps {
 export function ChatView({
   chat,
   streamingId,
+  searchingId,
   mode,
-  provider,
+  modelId,
   onRegenerate,
   onExport,
   onDelete,
@@ -52,7 +63,7 @@ export function ChatView({
     if (userCount > userCountRef.current) stickRef.current = true;
     userCountRef.current = userCount;
     if (stickRef.current) element.scrollTop = element.scrollHeight;
-  }, [chat.messages, streamingId]);
+  }, [chat.messages, streamingId, searchingId]);
 
   useEffect(() => {
     stickRef.current = true;
@@ -84,7 +95,7 @@ export function ChatView({
           <h1 title={chat.title}>{chat.title}</h1>
           <p>
             {chat.messages.length} {chat.messages.length === 1 ? "message" : "messages"} · {mode} ·{" "}
-            {providerName(provider)}
+            {modelName(modelId)}
           </p>
         </div>
         <div className="chat-head-actions">
@@ -97,10 +108,22 @@ export function ChatView({
             <ShareIcon />
             <span>Share</span>
           </button>
-          <button type="button" className="icon-btn" onClick={onExport} aria-label="Export chat as Markdown" title="Export as Markdown">
+          <button
+            type="button"
+            className="icon-btn"
+            onClick={onExport}
+            aria-label="Export chat as Markdown"
+            title="Export as Markdown"
+          >
             <DownloadIcon />
           </button>
-          <button type="button" className="icon-btn danger" onClick={onDelete} aria-label="Delete this chat" title="Delete chat">
+          <button
+            type="button"
+            className="icon-btn danger"
+            onClick={onDelete}
+            aria-label="Delete this chat"
+            title="Delete chat"
+          >
             <TrashIcon />
           </button>
         </div>
@@ -120,6 +143,7 @@ export function ChatView({
       >
         {chat.messages.map((message, index) => {
           const isStreaming = streamingId === message.id;
+          const isSearching = searchingId === message.id;
           const isLast = index === chat.messages.length - 1;
           return (
             <article className={`msg msg--${message.role}`} key={message.id}>
@@ -134,6 +158,11 @@ export function ChatView({
                     <>
                       {message.content ? (
                         <RichText text={message.content} streaming={isStreaming} />
+                      ) : isSearching ? (
+                        <span className="searching" aria-label="Searching the web">
+                          <GlobeIcon />
+                          Searching the web…
+                        </span>
                       ) : isStreaming ? (
                         <span className="typing" aria-label="Aurora is writing">
                           <i />
@@ -141,13 +170,41 @@ export function ChatView({
                           <i />
                         </span>
                       ) : null}
+                      {message.sources && message.sources.length > 0 ? (
+                        <div className="sources">
+                          <span className="sources-label">
+                            <GlobeIcon />
+                            {message.sources.length} {message.sources.length === 1 ? "source" : "sources"}
+                          </span>
+                          <ol className="sources-list">
+                            {message.sources.map((source, sourceIndex) => (
+                              <li key={`${source.url}-${sourceIndex}`}>
+                                <a href={source.url} target="_blank" rel="noreferrer noopener">
+                                  {source.title}
+                                </a>
+                              </li>
+                            ))}
+                          </ol>
+                        </div>
+                      ) : null}
                       {message.error ? <p className="reply-error">{message.error}</p> : null}
-                      {!message.content && !message.error && !isStreaming ? (
+                      {!message.content && !message.error && !isStreaming && !isSearching ? (
                         <p className="reply-stopped">Reply stopped.</p>
                       ) : null}
                     </>
                   ) : (
-                    <p className="user-text">{message.content}</p>
+                    <>
+                      {message.attachments && message.attachments.length > 0 ? (
+                        <ul className="msg-files" aria-label="Attached files">
+                          {message.attachments.map((attachment) => (
+                            <li key={attachment.id} className="msg-file">
+                              {attachment.kind === "image" ? "Image" : "File"} · {attachment.name}
+                            </li>
+                          ))}
+                        </ul>
+                      ) : null}
+                      <p className="user-text">{message.content}</p>
+                    </>
                   )}
                 </div>
                 <div className="msg-actions">

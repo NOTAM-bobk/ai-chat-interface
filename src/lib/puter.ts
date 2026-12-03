@@ -10,7 +10,7 @@ export interface PuterMessage {
 
 interface PuterSdk {
   ai: {
-    chat: (messages: PuterMessage[], options?: { stream?: boolean }) => Promise<unknown>;
+    chat: (messages: PuterMessage[], options?: { stream?: boolean; model?: string }) => Promise<unknown>;
   };
   auth: {
     isSignedIn: () => boolean;
@@ -129,16 +129,18 @@ export interface PuterStreamOptions {
   messages: PuterMessage[];
   signal: AbortSignal;
   onDelta: (text: string) => void;
+  /** Optional Puter model name; the SDK picks its default when omitted. */
+  model?: string;
 }
 
 /** Streams a reply from Puter and returns the full text. */
-export async function streamPuterChat({ messages, signal, onDelta }: PuterStreamOptions): Promise<string> {
+export async function streamPuterChat({ messages, signal, onDelta, model }: PuterStreamOptions): Promise<string> {
   const puter = await loadPuter();
   if (signal.aborted) return "";
 
   let response: unknown;
   try {
-    response = await puter.ai.chat(messages, { stream: true });
+    response = await puter.ai.chat(messages, model ? { stream: true, model } : { stream: true });
   } catch (error) {
     throw puterError(error);
   }

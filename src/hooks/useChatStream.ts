@@ -1,14 +1,26 @@
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
-import type { Chat, ChatTurn, Message, Mode, PersistedState, Provider, Settings } from "../types";
+import type { Chat, ChatTurn, Message, Mode, Personality, PersistedState, Settings } from "../types";
+import { modelById, providerName } from "../types";
 import { aiErrorMessage, streamReply } from "../lib/ai";
+import {
+  COMPUTER_STEPS_PER_REPLY,
+  computerBudget,
+  computerResultPrompt,
+  extractComputerBlock,
+  runInSandbox,
+  takeComputerRun,
+} from "../lib/computer";
+import { searchPrompt, searchWeb } from "../lib/search";
 import { uid } from "../lib/utils";
 
 interface StartOptions {
   chatId: string;
   history: ChatTurn[];
   mode: Mode;
-  provider: Provider;
+  personality: Personality;
+  modelId: string;
   settings: Settings;
+  webSearch: boolean;
   replaceId?: string;
 }
 
@@ -16,6 +28,7 @@ const FLUSH_MS = 48;
 
 export function useChatStream(setState: Dispatch<SetStateAction<PersistedState>>) {
   const [streamingId, setStreamingId] = useState<string | null>(null);
+  const [searchingId, setSearchingId] = useState<string | null>(null);
   const controllerRef = useRef<AbortController | null>(null);
   const currentRef = useRef<{ chatId: string; messageId: string } | null>(null);
   const bufferRef = useRef("");
@@ -64,6 +77,7 @@ export function useChatStream(setState: Dispatch<SetStateAction<PersistedState>>
     controllerRef.current = null;
     clearTimer();
     setStreamingId(null);
+    setSearchingId(null);
     if (!current) return;
 
     patchChat(current.chatId, (chat) => ({
@@ -77,7 +91,16 @@ export function useChatStream(setState: Dispatch<SetStateAction<PersistedState>>
     }));
   }
 
-  async function start({ chatId, history, mode, provider, settings, replaceId }: StartOptions) {
+  async function start({
+    chatId,
+    history,
+    mode,
+    personality,
+    modelId,
+    settings,
+    webSearch,
+    replaceId,
+  }: StartOptions) {
     stop();
     const runId = runRef.current + 1;
     runRef.current = runId;
@@ -94,7 +117,15 @@ export function useChatStream(setState: Dispatch<SetStateAction<PersistedState>>
           updatedAt: createdAt,
           messages: chat.messages.map((message) =>
             message.id === replaceId
-              ? { ...message, content: "", createdAt, stopped: false, pending: true, error: undefined }
+              ? {
+                  ...message,
+                  content: "",
+                  createdAt,
+                  stopped: false,
+                  pending: true,
+                  error: undefined,
+                  sources: undefined,
+                }
               : message,
           ),
         };
@@ -108,22 +139,88 @@ export function useChatStream(setState: Dispatch<SetStateAction<PersistedState>>
     controllerRef.current = controller;
     timerRef.current = window.setInterval(flush, FLUSH_MS);
 
+    let searchContext = "";
+    const question = [...history].reverse().find((turn) => turn.role === "user");
+
+    if (webSearch && question) {
+      setSearchingId(messageId);
+      try {
+        const results = await searchWeb(question.content, controller.signal);
+        if (runRef.current !== runId || controller.signal.aborted) return;
+        if (results.length > 0) {
+          searchContext = searchPrompt(results);
+          const sources = results.map(({ title, url }) => ({ title, url }));
+          patchChat(chatId, (chat) => ({
+            ...chat,
+            messages: chat.messages.map((message) =>
+              message.id === messageId ? { ...message, sources } : message,
+            ),
+          }));
+        }
+      } catch {
+        /* Search is best-effort: the reply still goes through. */
+      } finally {
+        if (runRef.current === runId) setSearchingId(null);
+      }
+      if (runRef.current !== runId || controller.signal.aborted) return;
+    }
+
     try {
-      await streamReply({
-        provider,
-        messages: history,
-        mode,
-        signal: controller.signal,
-        apiKey: settings.geminiKey,
-        personalPrompt: settings.systemPrompt,
-        onDelta: (text) => {
-          if (runRef.current !== runId) return;
-          bufferRef.current += text;
-        },
-      });
+      const tools = settings.computerAccess;
+      let turns = history;
+      let steps = 0;
+
+      while (true) {
+        const full = await streamReply({
+          modelId,
+          messages: turns,
+          mode,
+          personality,
+          signal: controller.signal,
+          apiKey: settings.geminiKey,
+          personalPrompt: settings.systemPrompt,
+          searchContext,
+          computer: tools,
+          onDelta: (text) => {
+            if (runRef.current !== runId) return;
+            bufferRef.current += text;
+          },
+        });
+        if (runRef.current !== runId || controller.signal.aborted) return;
+        flush();
+
+        if (!tools) break;
+
+        const code = extractComputerBlock(full);
+        if (!code) break;
+
+        if (steps >= COMPUTER_STEPS_PER_REPLY) {
+          appendText(chatId, messageId, "\n\n_Sandbox step limit reached for this reply._");
+          break;
+        }
+        if (!takeComputerRun()) {
+          const budget = computerBudget();
+          appendText(
+            chatId,
+            messageId,
+            `\n\n_Sandbox limit reached (${budget.limit} runs an hour). Try again in about ${budget.resetInMinutes} min._`,
+          );
+          break;
+        }
+
+        steps += 1;
+        const result = await runInSandbox(code);
+        if (runRef.current !== runId || controller.signal.aborted) return;
+
+        turns = [
+          ...turns,
+          { role: "assistant", content: full },
+          { role: "user", content: computerResultPrompt(result) },
+        ];
+      }
+
       if (runRef.current !== runId || controller.signal.aborted) return;
 
-      flush();
       clearTimer();
       currentRef.current = null;
       controllerRef.current = null;
@@ -142,8 +239,9 @@ export function useChatStream(setState: Dispatch<SetStateAction<PersistedState>>
       currentRef.current = null;
       controllerRef.current = null;
       setStreamingId(null);
+      setSearchingId(null);
 
-      const message = aiErrorMessage(error);
+      const message = aiErrorMessage(error, providerName(modelById(modelId).provider));
       patchChat(chatId, (chat) => ({
         ...chat,
         messages: chat.messages.map((item) =>
@@ -161,5 +259,5 @@ export function useChatStream(setState: Dispatch<SetStateAction<PersistedState>>
     [],
   );
 
-  return { streamingId, start, stop };
+  return { streamingId, searchingId, start, stop };
 }

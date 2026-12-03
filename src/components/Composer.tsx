@@ -1,7 +1,25 @@
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type RefObject } from "react";
-import type { Mode, Provider } from "../types";
-import { MODES, MODE_PLACEHOLDERS, providerName } from "../types";
-import { ArrowUpIcon, ChevronIcon, MicIcon, SparkIcon, StopIcon } from "./icons";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type DragEvent,
+  type FormEvent,
+  type KeyboardEvent,
+  type RefObject,
+} from "react";
+import type { Attachment, Mode, Personality } from "../types";
+import {
+  MODES,
+  MODE_HINTS,
+  MODE_PLACEHOLDERS,
+  MODELS,
+  PERSONALITIES,
+  modelById,
+  personalityById,
+} from "../types";
+import { MAX_ATTACHMENTS, formatBytes, readAttachment } from "../lib/attachments";
+import { ArrowUpIcon, GlobeIcon, MicIcon, PlusIcon, StopIcon, XIcon } from "./icons";
+import { MenuItem, Popover } from "./Menu";
 
 interface SpeechAlternative {
   transcript: string;
@@ -47,7 +65,14 @@ interface ComposerProps {
   streaming: boolean;
   mode: Mode;
   onModeChange: (mode: Mode) => void;
-  provider: Provider;
+  modelId: string;
+  onModelChange: (modelId: string) => void;
+  personality: Personality;
+  onPersonalityChange: (personality: Personality) => void;
+  webSearch: boolean;
+  onWebSearchChange: (enabled: boolean) => void;
+  attachments: Attachment[];
+  onAttachmentsChange: (attachments: Attachment[]) => void;
   onOpenSettings: () => void;
   textareaRef: RefObject<HTMLTextAreaElement | null>;
 }
@@ -61,15 +86,28 @@ export function Composer({
   streaming,
   mode,
   onModeChange,
-  provider,
+  modelId,
+  onModelChange,
+  personality,
+  onPersonalityChange,
+  webSearch,
+  onWebSearchChange,
+  attachments,
+  onAttachmentsChange,
   onOpenSettings,
   textareaRef,
 }: ComposerProps) {
   const [listening, setListening] = useState(false);
+  const [dragging, setDragging] = useState(false);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const transcriptBaseRef = useRef("");
   const stopPressedRef = useRef(false);
   const previousStreamingRef = useRef(streaming);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const dragDepthRef = useRef(0);
+
+  const model = modelById(modelId);
+  const voice = personalityById(personality);
 
   useEffect(() => {
     const element = textareaRef.current;
@@ -94,7 +132,7 @@ export function Composer({
   }, [streaming, textareaRef]);
 
   function submit() {
-    if (streaming || !value.trim()) return;
+    if (streaming || (!value.trim() && attachments.length === 0)) return;
     onSend();
   }
 
@@ -113,6 +151,36 @@ export function Composer({
   function handleStop() {
     stopPressedRef.current = true;
     onStop();
+  }
+
+  async function addFiles(files: File[]) {
+    if (files.length === 0) return;
+    const room = MAX_ATTACHMENTS - attachments.length;
+    if (room <= 0) {
+      onNotify(`You can attach up to ${MAX_ATTACHMENTS} files per message.`);
+      return;
+    }
+
+    const accepted: Attachment[] = [];
+    for (const file of files.slice(0, room)) {
+      try {
+        accepted.push(await readAttachment(file));
+      } catch (error) {
+        onNotify(error instanceof Error ? error.message : "Couldn’t add that file.");
+      }
+    }
+    if (accepted.length > 0) onAttachmentsChange([...attachments, ...accepted]);
+  }
+
+  function handleDrop(event: DragEvent<HTMLFormElement>) {
+    event.preventDefault();
+    dragDepthRef.current = 0;
+    setDragging(false);
+    void addFiles(Array.from(event.dataTransfer.files));
+  }
+
+  function removeAttachment(id: string) {
+    onAttachmentsChange(attachments.filter((attachment) => attachment.id !== id));
   }
 
   function toggleVoice() {
@@ -163,7 +231,22 @@ export function Composer({
   }
 
   return (
-    <form className="composer" onSubmit={handleSubmit}>
+    <form
+      className={`composer${dragging ? " is-dragging" : ""}`}
+      onSubmit={handleSubmit}
+      onDragEnter={(event) => {
+        event.preventDefault();
+        dragDepthRef.current += 1;
+        setDragging(true);
+      }}
+      onDragOver={(event) => event.preventDefault()}
+      onDragLeave={(event) => {
+        event.preventDefault();
+        dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
+        if (dragDepthRef.current === 0) setDragging(false);
+      }}
+      onDrop={handleDrop}
+    >
       <label className="sr-only" htmlFor="prompt">
         Message Aurora
       </label>
@@ -173,40 +256,158 @@ export function Composer({
         ref={textareaRef}
         rows={1}
         value={value}
-        placeholder={MODE_PLACEHOLDERS[mode]}
+        placeholder={attachments.length > 0 ? "Add a note about these files…" : MODE_PLACEHOLDERS[mode]}
         autoComplete="off"
         spellCheck
         onChange={(event) => onChange(event.target.value)}
         onKeyDown={handleKeyDown}
+        onPaste={(event) => {
+          const files = Array.from(event.clipboardData.files);
+          if (files.length > 0) {
+            event.preventDefault();
+            void addFiles(files);
+          }
+        }}
       />
+
+      {attachments.length > 0 ? (
+        <ul className="attachments" aria-label="Attached files">
+          {attachments.map((attachment) => (
+            <li key={attachment.id} className={`attachment attachment--${attachment.kind}`}>
+              {attachment.kind === "image" && attachment.dataUrl ? (
+                <img src={attachment.dataUrl} alt="" className="attachment-thumb" />
+              ) : (
+                <span className="attachment-ext" aria-hidden="true">
+                  {attachment.name.split(".").pop()?.slice(0, 4).toUpperCase() ?? "TXT"}
+                </span>
+              )}
+              <span className="attachment-text">
+                <span className="attachment-name">{attachment.name}</span>
+                <span className="attachment-size">{formatBytes(attachment.size)}</span>
+              </span>
+              <button
+                type="button"
+                className="attachment-remove"
+                aria-label={`Remove ${attachment.name}`}
+                onClick={() => removeAttachment(attachment.id)}
+              >
+                <XIcon />
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
 
       <div className="composer-bar">
         <div className="bar-left">
           <button
             type="button"
-            className="provider-btn"
-            onClick={onOpenSettings}
-            aria-label={`Provider: ${providerName(provider)}. Open settings`}
-            title="Change provider"
+            className="icon-btn attach"
+            aria-label="Add images or files"
+            title="Add images or files"
+            onClick={() => fileInputRef.current?.click()}
           >
-            <SparkIcon />
-            <span>{providerName(provider)}</span>
-            <ChevronIcon className="chev" />
+            <PlusIcon />
           </button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            multiple
+            hidden
+            accept="image/*,.md,.markdown,.txt,.json,.csv,.tsv,.yaml,.yml,.toml,.ini,.log,.ts,.tsx,.js,.jsx,.css,.html,.py,.rb,.go,.rs,.java,.kt,.c,.h,.cpp,.cs,.php,.sh,.sql,.xml,.svg"
+            onChange={(event) => {
+              const files = Array.from(event.target.files ?? []);
+              event.target.value = "";
+              void addFiles(files);
+            }}
+          />
 
-          <div className="modes" role="group" aria-label="Mode">
-            {MODES.map((option) => (
-              <button
-                key={option}
-                type="button"
-                className={`mode${option === mode ? " is-active" : ""}`}
-                aria-pressed={option === mode}
-                onClick={() => onModeChange(option)}
-              >
-                {option}
-              </button>
-            ))}
-          </div>
+          <Popover
+            label={model.name}
+            title="Model"
+            className="picker--model"
+            icon={
+              <span className={`model-dot model-dot--${model.provider}`} aria-hidden="true" />
+            }
+          >
+            {(close) => (
+              <div className="picker-list">
+                {MODELS.map((option) => (
+                  <MenuItem
+                    key={option.id}
+                    selected={option.id === modelId}
+                    title={option.name}
+                    description={option.detail}
+                    badge={option.badge}
+                    onClick={() => {
+                      onModelChange(option.id);
+                      close();
+                    }}
+                  />
+                ))}
+                <button
+                  type="button"
+                  className="picker-foot"
+                  onClick={() => {
+                    close();
+                    onOpenSettings();
+                  }}
+                >
+                  Keys, sign-in and system prompt
+                </button>
+              </div>
+            )}
+          </Popover>
+
+          <Popover
+            label={voice.name}
+            title="Personality"
+            className="picker--personality"
+            icon={<span className="personality-glyph" aria-hidden="true">◍</span>}
+          >
+            {(close) => (
+              <div className="picker-list">
+                {PERSONALITIES.map((option) => (
+                  <MenuItem
+                    key={option.id}
+                    selected={option.id === personality}
+                    title={option.name}
+                    description={option.summary}
+                    onClick={() => {
+                      onPersonalityChange(option.id);
+                      close();
+                    }}
+                  />
+                ))}
+              </div>
+            )}
+          </Popover>
+
+          <button
+            type="button"
+            className={`icon-btn web${webSearch ? " is-on" : ""}`}
+            aria-label="Search the web for this message"
+            aria-pressed={webSearch}
+            title={webSearch ? "Web search is on" : "Search the web for this message"}
+            onClick={() => onWebSearchChange(!webSearch)}
+          >
+            <GlobeIcon />
+          </button>
+        </div>
+
+        <div className="modes" role="group" aria-label="Mode">
+          {MODES.map((option) => (
+            <button
+              key={option}
+              type="button"
+              className={`mode${option === mode ? " is-active" : ""}`}
+              aria-pressed={option === mode}
+              title={MODE_HINTS[option]}
+              onClick={() => onModeChange(option)}
+            >
+              {option}
+            </button>
+          ))}
         </div>
 
         <div className="bar-right">
@@ -218,6 +419,7 @@ export function Composer({
             className={`icon-btn mic${listening ? " is-listening" : ""}`}
             aria-label={listening ? "Stop voice input" : "Use voice input"}
             aria-pressed={listening}
+            title={listening ? "Stop dictating" : "Dictate a message"}
             onClick={toggleVoice}
           >
             <MicIcon />
@@ -228,12 +430,23 @@ export function Composer({
               <StopIcon />
             </button>
           ) : (
-            <button type="submit" className="send" aria-label="Send message" disabled={!value.trim()}>
+            <button
+              type="submit"
+              className="send"
+              aria-label="Send message"
+              disabled={!value.trim() && attachments.length === 0}
+            >
               <ArrowUpIcon />
             </button>
           )}
         </div>
       </div>
+
+      {webSearch ? (
+        <p className="composer-hint">
+          <GlobeIcon /> Web search is on — Aurora will look this up before answering.
+        </p>
+      ) : null}
     </form>
   );
 }

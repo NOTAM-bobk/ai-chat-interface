@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import type { AccentId, Provider, Settings, Theme } from "../types";
-import { ACCENTS, PROVIDERS, WIDTHS } from "../types";
+import type { AccentId, Settings, Theme } from "../types";
+import { ACCENTS, MODELS, WIDTHS } from "../types";
+import { COMPUTER_RUNS_PER_HOUR, COMPUTER_STEPS_PER_REPLY, computerBudget } from "../lib/computer";
 import { loadPuter, type PuterUser } from "../lib/puter";
+import { welcomeLines } from "../lib/welcome";
 import {
   BellIcon,
   CheckIcon,
@@ -13,6 +15,7 @@ import {
   GearIcon,
   KeyIcon,
   PaletteIcon,
+  PencilIcon,
   PromptIcon,
   SparkIcon,
   TrashIcon,
@@ -26,9 +29,10 @@ type AccountState =
 
 type GroqState = "checking" | "configured" | "missing" | "unreachable";
 
-type SectionId = "ai" | "keys" | "appearance" | "prompt" | "notifications" | "data";
+type SectionId = "you" | "ai" | "keys" | "appearance" | "prompt" | "notifications" | "data";
 
 const SECTIONS: { id: SectionId; label: string; icon: ReactNode }[] = [
+  { id: "you", label: "You", icon: <PencilIcon /> },
   { id: "ai", label: "AI provider", icon: <SparkIcon /> },
   { id: "keys", label: "API keys", icon: <KeyIcon /> },
   { id: "appearance", label: "Appearance", icon: <PaletteIcon /> },
@@ -48,8 +52,8 @@ const SWATCH: Record<AccentId, string> = {
 interface SettingsProps {
   open: boolean;
   onClose: () => void;
-  provider: Provider;
-  onProviderChange: (provider: Provider) => void;
+  modelId: string;
+  onModelChange: (modelId: string) => void;
   chatCount: number;
   onClearChats: () => void;
   storageOk: boolean;
@@ -113,8 +117,8 @@ function permissionLabel(): string {
 export function Settings({
   open,
   onClose,
-  provider,
-  onProviderChange,
+  modelId,
+  onModelChange,
   chatCount,
   onClearChats,
   storageOk,
@@ -129,6 +133,7 @@ export function Settings({
   const [section, setSection] = useState<SectionId>("ai");
   const [account, setAccount] = useState<AccountState>({ status: "loading" });
   const [groq, setGroq] = useState<GroqState>("checking");
+  const [search, setSearch] = useState<"tavily" | "keyless">("keyless");
   const [busy, setBusy] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
   const [checkKey, setCheckKey] = useState(0);
@@ -168,8 +173,10 @@ export function Settings({
 
     fetch("/api/health")
       .then((response) => (response.ok ? response.json() : Promise.reject(new Error("bad status"))))
-      .then((data: { groq?: boolean }) => {
-        if (!cancelled) setGroq(data.groq ? "configured" : "missing");
+      .then((data: { groq?: boolean; search?: string }) => {
+        if (cancelled) return;
+        setGroq(data.groq ? "configured" : "missing");
+        setSearch(data.search === "tavily" ? "tavily" : "keyless");
       })
       .catch(() => {
         if (!cancelled) setGroq("unreachable");
@@ -271,29 +278,59 @@ export function Settings({
           </nav>
 
           <div className="settings-panel">
+            {section === "you" ? (
+              <section className="settings-section" aria-label="You">
+                <p className="settings-label">Your name</p>
+                <p className="settings-note">
+                  Aurora uses it in the welcome heading. It is saved in this browser and never sent to a provider.
+                </p>
+                <label className="sr-only" htmlFor="user-name">
+                  Your name
+                </label>
+                <input
+                  id="user-name"
+                  className="pref-input"
+                  value={settings.userName}
+                  maxLength={40}
+                  placeholder="Your name"
+                  autoComplete="given-name"
+                  onChange={(event) => onSettingsChange({ userName: event.target.value })}
+                />
+                <p className="pref-hint">
+                  {settings.userName.trim()
+                    ? `The welcome screen will say “${welcomeLines(settings.userName, 0).title}” and address you by name as it rotates.`
+                    : "Leave it empty for plain greetings like “Good evening” and “How can I help?”."}
+                </p>
+              </section>
+            ) : null}
+
             {section === "ai" ? (
               <section className="settings-section" aria-label="AI provider">
-                <p className="settings-label">AI provider</p>
-                <p className="settings-note">Puter is the default and needs no key. Groq and Gemini are optional.</p>
-                {PROVIDERS.map((option) => (
+                <p className="settings-label">Model</p>
+                <p className="settings-note">
+                  Pick the model here or from the message bar. Puter needs no key; Groq and Gemini are optional.
+                </p>
+                {MODELS.map((option) => (
                   <label
                     key={option.id}
-                    className={`setting-option${provider === option.id ? " is-active" : ""}`}
+                    className={`setting-option${modelId === option.id ? " is-active" : ""}`}
                   >
                     <input
                       type="radio"
-                      name="provider"
+                      name="model"
                       value={option.id}
-                      checked={provider === option.id}
-                      onChange={() => onProviderChange(option.id)}
+                      checked={modelId === option.id}
+                      onChange={() => onModelChange(option.id)}
                     />
                     <span className="setting-copy">
                       <span className="setting-name">
                         {option.name}
-                        {option.id === "puter" ? <span className="badge">Default</span> : null}
-                        {option.id === "gemini" && settings.geminiKey ? <span className="badge">Key saved</span> : null}
+                        {option.badge ? <span className="badge">{option.badge}</span> : null}
+                        {option.provider === "gemini" && settings.geminiKey ? (
+                          <span className="badge">Key saved</span>
+                        ) : null}
                       </span>
-                      <span className="setting-desc">{option.summary}</span>
+                      <span className="setting-desc">{option.detail}</span>
                     </span>
                   </label>
                 ))}
@@ -345,6 +382,28 @@ export function Settings({
                       ? "The API route isn’t available here. Groq needs the Cloudflare Worker: deploy it, or run npm run dev:worker locally."
                       : null}
                   </p>
+                </div>
+
+                <div className="pref-sub">
+                  <p className="settings-label">Web search</p>
+                  <p className="settings-note">
+                    {search === "tavily"
+                      ? "Tavily is connected on this deployment. Searches run server-side and replies cite their sources."
+                      : "No TAVILY_API_KEY set, so the keyless lookup (DuckDuckGo answers + Wikipedia) is used. Add a Tavily key to the Worker for full web results."}
+                  </p>
+                </div>
+
+                <div className="pref-sub">
+                  <Row
+                    title="Computer access"
+                    description={`Runs short JavaScript in a sandboxed worker thread on this device. ${COMPUTER_STEPS_PER_REPLY} runs per reply, ${COMPUTER_RUNS_PER_HOUR} an hour, 3s each, no network. ${computerBudget().used} used this hour.`}
+                  >
+                    <Switch
+                      checked={settings.computerAccess}
+                      onChange={(next) => onSettingsChange({ computerAccess: next })}
+                      label="Computer access"
+                    />
+                  </Row>
                 </div>
               </section>
             ) : null}

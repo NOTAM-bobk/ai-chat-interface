@@ -4,3 +4,7 @@
 GROQ_API_KEY=
 # Optional: override the Groq model (default openai/gpt-oss-120b)
 # GROQ_MODEL=openai/gpt-oss-120b
+
+# Optional: web search. Tavily's free tier is 1,000 searches/month.
+# Without it, /api/search falls back to keyless DuckDuckGo answers + Wikipedia.
+# TAVILY_API_KEY=tvly-...
