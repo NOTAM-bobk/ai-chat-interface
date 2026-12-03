@@ -1,9 +1,7 @@
-import { useEffect, useRef, useState, type ChangeEvent, type FormEvent, type KeyboardEvent, type RefObject } from "react";
-import type { Attachment, Mode } from "../types";
-import { MODES, MODE_PLACEHOLDERS } from "../types";
-import { uid } from "../lib/utils";
-import { ArrowUpIcon, MicIcon, PlusIcon, StopIcon, XIcon } from "./icons";
-import { ModelMenu } from "./ModelMenu";
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type RefObject } from "react";
+import type { Mode, Provider } from "../types";
+import { MODES, MODE_PLACEHOLDERS, providerName } from "../types";
+import { ArrowUpIcon, ChevronIcon, MicIcon, SparkIcon, StopIcon } from "./icons";
 
 interface SpeechAlternative {
   transcript: string;
@@ -49,8 +47,8 @@ interface ComposerProps {
   streaming: boolean;
   mode: Mode;
   onModeChange: (mode: Mode) => void;
-  modelId: string;
-  onModelChange: (id: string) => void;
+  provider: Provider;
+  onOpenSettings: () => void;
   textareaRef: RefObject<HTMLTextAreaElement | null>;
 }
 
@@ -63,13 +61,11 @@ export function Composer({
   streaming,
   mode,
   onModeChange,
-  modelId,
-  onModelChange,
+  provider,
+  onOpenSettings,
   textareaRef,
 }: ComposerProps) {
-  const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [listening, setListening] = useState(false);
-  const fileRef = useRef<HTMLInputElement>(null);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const transcriptBaseRef = useRef("");
   const stopPressedRef = useRef(false);
@@ -100,7 +96,6 @@ export function Composer({
   function submit() {
     if (streaming || !value.trim()) return;
     onSend();
-    setAttachments([]);
   }
 
   function handleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
@@ -118,16 +113,6 @@ export function Composer({
   function handleStop() {
     stopPressedRef.current = true;
     onStop();
-  }
-
-  function handleFiles(event: ChangeEvent<HTMLInputElement>) {
-    const files = Array.from(event.target.files ?? []);
-    if (files.length) {
-      setAttachments((current) =>
-        [...current, ...files.map((file) => ({ id: uid("file"), name: file.name }))].slice(0, 5),
-      );
-    }
-    event.target.value = "";
   }
 
   function toggleVoice() {
@@ -183,24 +168,6 @@ export function Composer({
         Message Aurora
       </label>
 
-      {attachments.length > 0 ? (
-        <div className="attachments">
-          {attachments.map((attachment) => (
-            <span className="attachment-chip" key={attachment.id} title="Files stay on this device in the demo">
-              {attachment.name}
-              <button
-                type="button"
-                aria-label={`Remove ${attachment.name}`}
-                onClick={() => setAttachments((current) => current.filter((item) => item.id !== attachment.id))}
-              >
-                <XIcon />
-              </button>
-            </span>
-          ))}
-          <span className="attachment-note">Local only</span>
-        </div>
-      ) : null}
-
       <textarea
         id="prompt"
         ref={textareaRef}
@@ -215,15 +182,16 @@ export function Composer({
 
       <div className="composer-bar">
         <div className="bar-left">
-          <input ref={fileRef} type="file" multiple hidden onChange={handleFiles} />
           <button
             type="button"
-            className="icon-btn"
-            aria-label="Attach files"
-            title="Attach files (local demo)"
-            onClick={() => fileRef.current?.click()}
+            className="provider-btn"
+            onClick={onOpenSettings}
+            aria-label={`Provider: ${providerName(provider)}. Open settings`}
+            title="Change provider"
           >
-            <PlusIcon />
+            <SparkIcon />
+            <span>{providerName(provider)}</span>
+            <ChevronIcon className="chev" />
           </button>
 
           <div className="modes" role="group" aria-label="Mode">
@@ -239,8 +207,6 @@ export function Composer({
               </button>
             ))}
           </div>
-
-          <ModelMenu value={modelId} onChange={onModelChange} />
         </div>
 
         <div className="bar-right">

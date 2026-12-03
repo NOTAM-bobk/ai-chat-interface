@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import type { Chat, Message, Mode } from "../types";
-import { MODELS } from "../types";
+import type { Chat, Message, Mode, Provider } from "../types";
+import { providerName } from "../types";
 import { formatClock, formatFullDate } from "../lib/dates";
 import { copyText } from "../lib/utils";
 import { CheckIcon, CopyIcon, DownloadIcon, Mascot, RefreshIcon, TrashIcon } from "./icons";
@@ -10,7 +10,7 @@ interface ChatViewProps {
   chat: Chat;
   streamingId: string | null;
   mode: Mode;
-  modelId: string;
+  provider: Provider;
   onRegenerate: (messageId: string) => void;
   onExport: () => void;
   onDelete: () => void;
@@ -21,7 +21,7 @@ export function ChatView({
   chat,
   streamingId,
   mode,
-  modelId,
+  provider,
   onRegenerate,
   onExport,
   onDelete,
@@ -32,7 +32,6 @@ export function ChatView({
   const userCountRef = useRef(0);
   const copyTimerRef = useRef<number | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
-  const modelName = MODELS.find((model) => model.id === modelId)?.name ?? modelId;
 
   useEffect(() => {
     const element = scrollRef.current;
@@ -82,7 +81,8 @@ export function ChatView({
         <div className="chat-head-text">
           <h1 title={chat.title}>{chat.title}</h1>
           <p>
-            {chat.messages.length} {chat.messages.length === 1 ? "message" : "messages"} · {mode} · {modelName}
+            {chat.messages.length} {chat.messages.length === 1 ? "message" : "messages"} · {mode} ·{" "}
+            {providerName(provider)}
           </p>
         </div>
         <div className="chat-head-actions">
@@ -120,17 +120,21 @@ export function ChatView({
               <div className="msg-body">
                 <div className="bubble" title={formatFullDate(message.createdAt)}>
                   {message.role === "assistant" ? (
-                    message.content ? (
-                      <RichText text={message.content} streaming={isStreaming} />
-                    ) : isStreaming ? (
-                      <span className="typing" aria-label="Aurora is writing">
-                        <i />
-                        <i />
-                        <i />
-                      </span>
-                    ) : (
-                      <p className="reply-stopped">Reply stopped.</p>
-                    )
+                    <>
+                      {message.content ? (
+                        <RichText text={message.content} streaming={isStreaming} />
+                      ) : isStreaming ? (
+                        <span className="typing" aria-label="Aurora is writing">
+                          <i />
+                          <i />
+                          <i />
+                        </span>
+                      ) : null}
+                      {message.error ? <p className="reply-error">{message.error}</p> : null}
+                      {!message.content && !message.error && !isStreaming ? (
+                        <p className="reply-stopped">Reply stopped.</p>
+                      ) : null}
+                    </>
                   ) : (
                     <p className="user-text">{message.content}</p>
                   )}
@@ -138,14 +142,16 @@ export function ChatView({
                 <div className="msg-actions">
                   <time dateTime={new Date(message.createdAt).toISOString()}>{formatClock(message.createdAt)}</time>
                   {message.stopped ? <span className="msg-status">stopped</span> : null}
-                  <button
-                    type="button"
-                    className="icon-btn tiny"
-                    onClick={() => handleCopy(message)}
-                    aria-label={message.role === "user" ? "Copy your message" : "Copy reply"}
-                  >
-                    {copiedId === message.id ? <CheckIcon /> : <CopyIcon />}
-                  </button>
+                  {message.content ? (
+                    <button
+                      type="button"
+                      className="icon-btn tiny"
+                      onClick={() => handleCopy(message)}
+                      aria-label={message.role === "user" ? "Copy your message" : "Copy reply"}
+                    >
+                      {copiedId === message.id ? <CheckIcon /> : <CopyIcon />}
+                    </button>
+                  ) : null}
                   {message.role === "assistant" && isLast && !isStreaming ? (
                     <button
                       type="button"
