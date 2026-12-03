@@ -1,18 +1,23 @@
-# Aurora — AI chat interface
+# Aurora — AI chat
 
-A clean, minimal AI chat interface built with React, TypeScript and Vite. Conversations, preferences and daily activity are stored in the browser — there is no backend and nothing leaves the device.
+A minimal, fast AI chat built with React, TypeScript and Vite, hosted as a Cloudflare Worker with static assets.
 
-Replies are **simulated locally** in this build; no model is connected yet. The interface is ready for a real API when you want one.
+Two providers, switchable in **Settings**:
+
+- **Puter** (default) — replies stream through [Puter.js](https://docs.puter.com/AI/chat/). The user signs in with their Puter account; there is no API key to manage.
+- **Groq** — replies stream from Groq through a Cloudflare Worker, so the API key stays on the server. Groq's free tier is rate limited.
+
+Chats, daily activity and preferences are saved in the browser. There is no account system and no database.
 
 ## Features
 
-- **Local conversation history** — chats, titles, messages and preferences persist in `localStorage`; reload or reopen the tab and everything is still there.
-- **A real streak** — the flame counts consecutive days on which you actually sent a message, and the week strip reflects real activity. Best streak is shown in the sidebar footer.
-- **Chat management** — search, rename inline, delete with undo, and export any conversation as Markdown.
-- **Composer tools** — Build / Plan / Mission / Skills modes, a model picker (keyboard navigable), file chips (local demo only) and voice dictation where the browser supports the Web Speech API.
-- **Simulated streaming replies** with stop and regenerate, copy-to-clipboard and timestamps.
-- **Responsive** — a persistent sidebar on desktop, a focus-trapped drawer on mobile, and a composer that restacks its toolbar on small screens.
-- Accessible labels, live-region status, visible focus styles, reduced-motion support and AA-contrast metadata.
+- **Saved chats** — sidebar history grouped by day, search across titles and message text, inline rename, delete with undo, Markdown export.
+- **Settings** — pick the provider, sign in to or out of Puter, check the Groq deployment, and delete all chats.
+- **Real streaming** — token-by-token replies with stop mid-answer, retry/regenerate, copy, and clear rate-limit or sign-in errors.
+- **Real streak** — the flame counts consecutive days on which you actually sent a message; the week strip reflects that activity.
+- **Modes** — Build / Plan / Mission / Skills change the system prompt sent with each request.
+- Voice dictation where the Web Speech API is available, plus `⌘K` (focus composer) and `⌘⇧O` (new chat).
+- Responsive: persistent sidebar on desktop, focus-trapped drawer on mobile.
 
 ## Run locally
 
@@ -21,29 +26,47 @@ npm install
 npm run dev
 ```
 
-Open the URL Vite prints (default http://localhost:5173).
+Vite serves the UI at the URL it prints. Puter works here because it runs in the browser.
 
-## Production build
+The Groq route (`/api/chat`) only exists in the Worker, so use the Worker dev server to test Groq:
 
 ```bash
-npm run build
-npm run preview
+cp .dev.vars.example .dev.vars   # then paste a Groq key into .dev.vars
+npm run dev:worker               # builds, then runs wrangler dev
 ```
 
-`npm run build` type-checks with TypeScript and emits a static site to `dist/`.
+## Deploy to Cloudflare
 
-## Deploy to Vercel
+The repo is a single Worker: static assets from `dist/` plus `/api/chat`.
 
-This repository is ready to import as-is:
+```bash
+npx wrangler login
+npm run deploy
+```
 
-1. Import the repository in Vercel.
-2. Keep the detected **Vite** preset (the included `vercel.json` also pins the build command and `dist` output).
-3. Deploy. No environment variables are required.
+Add the Groq key as a Worker secret — either in the dashboard (Workers & Pages → `aurora-chat` → Settings → Variables and Secrets) or with:
 
-Any static host works the same way — serve `dist/`.
+```bash
+npx wrangler secret put GROQ_API_KEY
+```
+
+Optional: `npx wrangler secret put GROQ_MODEL` to override the model. The default is `openai/gpt-oss-120b`; the older Llama 3.3 models were retired by Groq in August 2026.
+
+`GROQ_API_KEY` is only read inside the Worker. It is never bundled into the browser build.
 
 ## Notes
 
-- Data lives under the `aurora-chat:v2` key in `localStorage`. Clearing site data clears your chats.
-- Attachments are listed locally and never uploaded; they are not part of the message.
-- Replies come from a small local template engine in `src/lib/demo.ts`. Swap `generateReply` for a real request to connect a model.
+- Chats live under the `aurora-chat:v3` key in `localStorage`. Data from the old `aurora-chat:v2` key is migrated automatically.
+- Puter.js is loaded from `js.puter.com` on demand, when Settings opens or the first Puter message is sent.
+- Groq rate limits surface as a readable message in the reply, with the option to switch back to Puter.
+- `worker/index.js` validates every request: 1–60 text messages, 48k characters total, and a 200 kB body limit.
+
+## Scripts
+
+| Script | What it does |
+| --- | --- |
+| `npm run dev` | Vite dev server (UI and Puter) |
+| `npm run dev:worker` | Build, then `wrangler dev` (full stack, Groq included) |
+| `npm run build` | Type-check and build `dist/` |
+| `npm run deploy` | Build and deploy the Worker |
+| `npm test` | Vitest |
