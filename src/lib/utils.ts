@@ -57,7 +57,7 @@ export async function copyText(text: string): Promise<boolean> {
 
 export function chatToPlainText(chat: Chat): string {
   return chat.messages
-    .map((message) => `${message.role === "user" ? "You" : "Aurora"}: ${message.content}`)
+    .map((message) => `${message.role === "user" ? "You" : "Assistant"}: ${message.content}`)
     .join("\n\n");
 }
 
@@ -70,7 +70,7 @@ export function chatToMarkdown(chat: Chat): string {
   ];
   for (const message of chat.messages) {
     lines.push(
-      `## ${message.role === "user" ? "You" : "Aurora"} · ${new Date(message.createdAt).toLocaleString()}`,
+      `## ${message.role === "user" ? "You" : "Assistant"} · ${new Date(message.createdAt).toLocaleString()}`,
       "",
       message.content,
       "",

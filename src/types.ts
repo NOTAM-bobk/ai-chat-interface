@@ -45,24 +45,6 @@ export interface Chat {
   messages: Message[];
 }
 
-export type Mode = "Build" | "Plan" | "Mission" | "Skills";
-
-export const MODES: Mode[] = ["Build", "Plan", "Mission", "Skills"];
-
-export const MODE_PLACEHOLDERS: Record<Mode, string> = {
-  Build: "Describe what you want to build…",
-  Plan: "What should we plan?",
-  Mission: "Give me a mission to run…",
-  Skills: "What would you like to explore?",
-};
-
-export const MODE_HINTS: Record<Mode, string> = {
-  Build: "Implementation-first answers with working code.",
-  Plan: "Structure, sequencing, trade-offs and risks.",
-  Mission: "Run it end to end: goal, steps, checks, done.",
-  Skills: "Which capability fits, and how to apply it.",
-};
-
 export type Provider = "puter" | "groq" | "gemini";
 
 export interface ModelOption {
@@ -187,7 +169,6 @@ export function personalityById(id: Personality): PersonalityOption {
 }
 
 export interface Prefs {
-  mode: Mode;
   provider: Provider;
   model: string;
   personality: Personality;
@@ -195,7 +176,6 @@ export interface Prefs {
 }
 
 export const DEFAULT_PREFS: Prefs = {
-  mode: "Build",
   provider: "puter",
   model: DEFAULT_MODEL_ID,
   personality: DEFAULT_PERSONALITY,

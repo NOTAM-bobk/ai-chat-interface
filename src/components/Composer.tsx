@@ -7,11 +7,8 @@ import {
   type KeyboardEvent,
   type RefObject,
 } from "react";
-import type { Attachment, Mode, Personality } from "../types";
+import type { Attachment, Personality } from "../types";
 import {
-  MODES,
-  MODE_HINTS,
-  MODE_PLACEHOLDERS,
   MODELS,
   PERSONALITIES,
   modelById,
@@ -63,8 +60,6 @@ interface ComposerProps {
   onStop: () => void;
   onNotify: (message: string) => void;
   streaming: boolean;
-  mode: Mode;
-  onModeChange: (mode: Mode) => void;
   modelId: string;
   onModelChange: (modelId: string) => void;
   personality: Personality;
@@ -84,8 +79,6 @@ export function Composer({
   onStop,
   onNotify,
   streaming,
-  mode,
-  onModeChange,
   modelId,
   onModelChange,
   personality,
@@ -248,7 +241,7 @@ export function Composer({
       onDrop={handleDrop}
     >
       <label className="sr-only" htmlFor="prompt">
-        Message Aurora
+        Message
       </label>
 
       <textarea
@@ -256,7 +249,7 @@ export function Composer({
         ref={textareaRef}
         rows={1}
         value={value}
-        placeholder={attachments.length > 0 ? "Add a note about these files…" : MODE_PLACEHOLDERS[mode]}
+        placeholder={attachments.length > 0 ? "Add a note about these files…" : "Ask anything…"}
         autoComplete="off"
         spellCheck
         onChange={(event) => onChange(event.target.value)}
@@ -395,21 +388,6 @@ export function Composer({
           </button>
         </div>
 
-        <div className="modes" role="group" aria-label="Mode">
-          {MODES.map((option) => (
-            <button
-              key={option}
-              type="button"
-              className={`mode${option === mode ? " is-active" : ""}`}
-              aria-pressed={option === mode}
-              title={MODE_HINTS[option]}
-              onClick={() => onModeChange(option)}
-            >
-              {option}
-            </button>
-          ))}
-        </div>
-
         <div className="bar-right">
           <span className="sr-only" aria-live="polite">
             {listening ? "Listening for your voice…" : ""}
@@ -444,7 +422,7 @@ export function Composer({
 
       {webSearch ? (
         <p className="composer-hint">
-          <GlobeIcon /> Web search is on — Aurora will look this up before answering.
+          <GlobeIcon /> Web search is on — this will be looked up before answering.
         </p>
       ) : null}
     </form>

@@ -1,8 +1,8 @@
-import type { Attachment, ChatTurn, Mode, Personality, SourceRef } from "../types";
+import type { Attachment, ChatTurn, Personality, SourceRef } from "../types";
 import { modelById } from "../types";
 import { streamPuterChat, type PuterMessage } from "./puter";
 
-/** The house style Aurora answers in, before mode or personality shape it. */
+/** The house style the assistant answers in, before personality shapes it. */
 function baseSystem(): string {
   const today = new Date().toLocaleDateString("en-GB", {
     weekday: "long",
@@ -12,7 +12,7 @@ function baseSystem(): string {
   });
 
   return [
-    "You are Aurora, a careful, high-capability AI assistant running inside a small chat app.",
+    "You are a careful, high-capability AI assistant running inside a small chat app.",
     `Today is ${today}. Your training data is older than that, so never guess at recent events — say what you know and when it stops.`,
     "",
     "How you work:",
@@ -33,17 +33,6 @@ function baseSystem(): string {
     "You are honest about being an AI, and you never claim to have run, seen or tested something you have not.",
   ].join("\n");
 }
-
-const MODE_SYSTEM: Record<Mode, string> = {
-  Build:
-    "Current mode — Build: give the concrete implementation. Working code, exact commands, real file paths, and the next action to take. Prefer a runnable answer over a survey of options.",
-  Plan:
-    "Current mode — Plan: focus on structure, sequencing, trade-offs and risks. Every step should be actionable and ordered, with what to do first and what could go wrong.",
-  Mission:
-    "Current mode — Mission: behave like an autonomous operator. State the goal, the steps, the verification, and what 'done' looks like. Do not stop at analysis when the work can be executed.",
-  Skills:
-    "Current mode — Skills: identify which capability, tool or technique fits the task, explain why, and show exactly how to apply it to reach the outcome.",
-};
 
 const PERSONALITY_SYSTEM: Record<Personality, string> = {
   balanced:
@@ -71,7 +60,6 @@ const COMPUTER_SYSTEM = [
 ].join("\n");
 
 export interface PromptOptions {
-  mode: Mode;
   personality: Personality;
   personalPrompt?: string;
   searchContext?: string;
@@ -79,13 +67,12 @@ export interface PromptOptions {
 }
 
 export function systemPrompt({
-  mode,
   personality,
   personalPrompt,
   searchContext,
   computer,
 }: PromptOptions): string {
-  const parts = [baseSystem(), MODE_SYSTEM[mode], PERSONALITY_SYSTEM[personality]];
+  const parts = [baseSystem(), PERSONALITY_SYSTEM[personality]];
 
   if (computer) parts.push(COMPUTER_SYSTEM);
 
@@ -139,7 +126,6 @@ export function aiErrorMessage(error: unknown, provider: string): string {
 export interface StreamReplyOptions {
   modelId: string;
   messages: ChatTurn[];
-  mode: Mode;
   personality: Personality;
   signal: AbortSignal;
   onDelta: (text: string) => void;

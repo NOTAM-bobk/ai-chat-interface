@@ -3,7 +3,6 @@ import {
   ACCENTS,
   DEFAULT_PREFS,
   DEFAULT_SETTINGS,
-  MODES,
   MODELS,
   PERSONALITIES,
   WIDTHS,
@@ -129,7 +128,6 @@ function sanitizePrefs(value: unknown): Prefs {
   }
 
   return {
-    mode: MODES.includes(value.mode as Prefs["mode"]) ? (value.mode as Prefs["mode"]) : DEFAULT_PREFS.mode,
     provider: providerForModel(model),
     model,
     personality: PERSONALITIES.some((option) => option.id === value.personality)

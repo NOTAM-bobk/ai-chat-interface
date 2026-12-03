@@ -4,7 +4,6 @@ import type {
   Chat,
   ChatTurn,
   Message,
-  Mode,
   Personality,
   Settings,
 } from "./types";
@@ -15,7 +14,6 @@ import { Hero } from "./components/Hero";
 import { NetworkMenu } from "./components/NetworkMenu";
 import { Settings as SettingsDialog } from "./components/Settings";
 import { Sidebar } from "./components/Sidebar";
-import { StreakBar } from "./components/StreakBar";
 import { Toast, type ToastData } from "./components/Toast";
 import { MenuIcon } from "./components/icons";
 import { useChatStream } from "./hooks/useChatStream";
@@ -23,7 +21,7 @@ import { useMediaQuery } from "./hooks/useMediaQuery";
 import { usePersistentState } from "./hooks/usePersistentState";
 import { attachmentContext, attachmentMeta } from "./lib/attachments";
 import { dataFilename, exportData } from "./lib/data";
-import { computeStreak, dayKey } from "./lib/dates";
+import { dayKey } from "./lib/dates";
 import { parseState, storageAvailable } from "./lib/storage";
 import { chatToMarkdown, downloadFile, slugify, truncate, uid } from "./lib/utils";
 
@@ -52,7 +50,6 @@ export default function App() {
     () => state.chats.find((chat) => chat.id === state.activeId) ?? null,
     [state.chats, state.activeId],
   );
-  const bestStreak = useMemo(() => computeStreak(state.activity).best, [state.activity]);
   const model = modelById(state.prefs.model);
 
   const streamingChatId = useMemo(() => {
@@ -112,7 +109,7 @@ export default function App() {
     const watching = !document.hidden && document.hasFocus() && state.activeId === chatId;
     if (watching) return;
 
-    const notification = new Notification(chat?.title ? `Aurora · ${chat.title}` : "Aurora — reply ready", {
+    const notification = new Notification(chat?.title ?? "Reply ready", {
       body: truncate(reply.content.replace(/[#*`>]/g, ""), 120),
       tag: `aurora-${chatId}`,
     });
@@ -197,7 +194,6 @@ export default function App() {
     void start({
       chatId,
       history,
-      mode: state.prefs.mode,
       personality: state.prefs.personality,
       modelId: state.prefs.model,
       settings: state.settings,
@@ -294,7 +290,6 @@ export default function App() {
     void start({
       chatId: activeChat.id,
       history,
-      mode: state.prefs.mode,
       personality: state.prefs.personality,
       modelId: state.prefs.model,
       settings: state.settings,
@@ -312,10 +307,6 @@ export default function App() {
 
   function exportChat() {
     if (activeChat) exportChatById(activeChat.id);
-  }
-
-  function setMode(mode: Mode) {
-    setState((previous) => ({ ...previous, prefs: { ...previous.prefs, mode } }));
   }
 
   function setModel(modelId: string) {
@@ -349,7 +340,7 @@ export default function App() {
       const text = typeof reader.result === "string" ? reader.result : "";
       const imported = parseState(text);
       if (!imported) {
-        notify("That file isn’t an Aurora backup.");
+        notify("That file isn’t a chat backup.");
         return;
       }
       stop();
@@ -417,7 +408,6 @@ export default function App() {
         activeId={state.activeId}
         open={sidebarOpen}
         isMobile={isMobile}
-        bestStreak={bestStreak}
         onSelect={selectChat}
         onNew={newChat}
         onDelete={deleteChat}
@@ -454,11 +444,6 @@ export default function App() {
             <MenuIcon />
           </button>
           <NetworkMenu />
-          <StreakBar activity={state.activity} />
-          <span className="save-pill">
-            <span className={`dot${storageOk ? "" : " dot--off"}`} aria-hidden="true" />
-            {storageOk ? "Saved on this device" : "Storage blocked"}
-          </span>
         </header>
 
         <div className={`stage ${activeChat ? "stage-chat" : "stage-hero"}`}>
@@ -467,7 +452,6 @@ export default function App() {
               chat={activeChat}
               streamingId={streamingId}
               searchingId={searchingId}
-              mode={state.prefs.mode}
               modelId={state.prefs.model}
               onRegenerate={regenerate}
               onExport={exportChat}
@@ -493,8 +477,6 @@ export default function App() {
               onStop={stop}
               onNotify={notify}
               streaming={streamingId !== null}
-              mode={state.prefs.mode}
-              onModeChange={setMode}
               modelId={state.prefs.model}
               onModelChange={setModel}
               personality={state.prefs.personality}

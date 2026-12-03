@@ -4,7 +4,6 @@ import { formatRelativeTime, groupChats } from "../lib/dates";
 import {
   CloseIcon,
   DownloadIcon,
-  FlameIcon,
   GearIcon,
   Mascot,
   MoreIcon,
@@ -19,7 +18,6 @@ interface SidebarProps {
   activeId: string | null;
   open: boolean;
   isMobile: boolean;
-  bestStreak: number;
   onSelect: (id: string) => void;
   onNew: () => void;
   onDelete: (id: string) => void;
@@ -42,7 +40,6 @@ export function Sidebar({
   activeId,
   open,
   isMobile,
-  bestStreak,
   onSelect,
   onNew,
   onDelete,
@@ -178,7 +175,6 @@ export function Sidebar({
             <span className="brand-mark" aria-hidden="true">
               <Mascot />
             </span>
-            <span className="brand-name">Aurora</span>
           </div>
           <button
             ref={closeRef}
@@ -290,19 +286,6 @@ export function Sidebar({
           </button>
         </div>
 
-        <div className="sidebar-foot">
-          <p>
-            <span className="dot" aria-hidden="true" />
-            Saved in this browser
-          </p>
-          <p>
-            <FlameIcon className="foot-flame" />
-            Best streak · {bestStreak} {bestStreak === 1 ? "day" : "days"}
-          </p>
-          <p className="shortcut-hint">
-            <kbd>⌘K</kbd> focus composer · <kbd>⌘⇧O</kbd> new chat
-          </p>
-        </div>
       </div>
 
       {menu && menuChat ? (

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { Chat, Message, Mode } from "../types";
+import type { Chat, Message } from "../types";
 import { modelName } from "../types";
 import { formatClock, formatFullDate } from "../lib/dates";
 import { copyText } from "../lib/utils";
@@ -20,7 +20,6 @@ interface ChatViewProps {
   chat: Chat;
   streamingId: string | null;
   searchingId: string | null;
-  mode: Mode;
   modelId: string;
   onRegenerate: (messageId: string) => void;
   onExport: () => void;
@@ -32,7 +31,6 @@ export function ChatView({
   chat,
   streamingId,
   searchingId,
-  mode,
   modelId,
   onRegenerate,
   onExport,
@@ -94,7 +92,7 @@ export function ChatView({
         <div className="chat-head-text">
           <h1 title={chat.title}>{chat.title}</h1>
           <p>
-            {chat.messages.length} {chat.messages.length === 1 ? "message" : "messages"} · {mode} ·{" "}
+            {chat.messages.length} {chat.messages.length === 1 ? "message" : "messages"} ·{" "}
             {modelName(modelId)}
           </p>
         </div>
@@ -130,7 +128,7 @@ export function ChatView({
       </header>
 
       <p className="sr-only" aria-live="polite">
-        {streamingId ? "Aurora is replying…" : "Reply ready."}
+        {streamingId ? "Replying…" : "Reply ready."}
       </p>
 
       <div
@@ -164,7 +162,7 @@ export function ChatView({
                           Searching the web…
                         </span>
                       ) : isStreaming ? (
-                        <span className="typing" aria-label="Aurora is writing">
+                        <span className="typing" aria-label="Assistant is writing">
                           <i />
                           <i />
                           <i />

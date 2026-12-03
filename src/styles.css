@@ -119,90 +119,6 @@ textarea {
   padding: 0 18px;
 }
 
-.streak {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 10px;
-  border-radius: 10px;
-}
-
-.streak .flame {
-  width: 18px;
-  height: 18px;
-  color: #6d665c;
-  transition: color 0.2s ease;
-}
-
-.streak.is-lit .flame {
-  color: #e0bd8b;
-  filter: drop-shadow(0 0 10px rgba(224, 189, 139, 0.28));
-}
-
-.streak-number {
-  font-size: 16px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  color: #8d887f;
-  font-variant-numeric: tabular-nums;
-}
-
-.streak.is-lit .streak-number {
-  color: #ece7de;
-}
-
-.week {
-  display: inline-flex;
-  gap: 3px;
-  margin-left: 6px;
-}
-
-.day {
-  width: 19px;
-  height: 19px;
-  border-radius: 5px;
-  display: grid;
-  place-items: center;
-  font-size: 9.5px;
-  font-weight: 600;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(255, 255, 255, 0.02);
-  color: #77777f;
-}
-
-.day--done {
-  background: rgba(232, 226, 216, 0.14);
-  border-color: rgba(232, 226, 216, 0.22);
-  color: #d4cec2;
-}
-
-.day--today {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #141416;
-}
-
-.day--future {
-  opacity: 0.45;
-}
-
-.save-pill {
-  position: absolute;
-  right: 18px;
-  top: 50%;
-  transform: translateY(-50%);
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 9px;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  background: rgba(255, 255, 255, 0.02);
-  font-size: 11px;
-  color: var(--muted-2);
-  white-space: nowrap;
-}
-
 .dot {
   display: inline-block;
   width: 5px;
@@ -277,13 +193,6 @@ textarea {
 .brand-mark svg {
   width: 17px;
   height: 17px;
-}
-
-.brand-name {
-  font-size: 13.5px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  color: #f0f0f2;
 }
 
 .sidebar .sidebar-close {
@@ -483,26 +392,6 @@ kbd {
   color: var(--muted-2);
 }
 
-.sidebar-foot {
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin-top: 10px;
-  padding: 12px 6px 2px;
-  border-top: 1px solid rgba(255, 255, 255, 0.055);
-  font-size: 10.5px;
-  color: #7f7f88;
-}
-
-.sidebar-foot p {
-  margin: 0;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
 .sidebar-actions {
   flex: none;
   padding: 8px 2px 0;
@@ -532,16 +421,6 @@ kbd {
   width: 15px;
   height: 15px;
   opacity: 0.8;
-}
-
-.foot-flame {
-  width: 11px;
-  height: 11px;
-  color: #9b9386;
-}
-
-.shortcut-hint {
-  line-height: 1.6;
 }
 
 /* ---------- stage ---------- */
@@ -894,44 +773,6 @@ kbd {
 .icon-btn.tiny svg {
   width: 13px;
   height: 13px;
-}
-
-.modes {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  padding: 3px;
-  border-radius: 10px;
-  border: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.02);
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.modes::-webkit-scrollbar {
-  display: none;
-}
-
-.mode {
-  height: 26px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: 7px;
-  background: transparent;
-  color: #9a9aa2;
-  font-size: 12.5px;
-  white-space: nowrap;
-  transition: background 0.14s ease, color 0.14s ease;
-}
-
-.mode:hover {
-  color: #e6e6ea;
-}
-
-.mode.is-active {
-  background: var(--accent);
-  color: var(--accent-ink);
-  font-weight: 500;
 }
 
 .mic {
@@ -1718,9 +1559,7 @@ kbd {
   .composer-bar {
     display: grid;
     grid-template-columns: auto 1fr auto auto;
-    grid-template-areas:
-      "modes modes modes modes"
-      "model . mic send";
+    grid-template-areas: "model . mic send";
     gap: 8px;
     align-items: center;
   }
@@ -1728,12 +1567,6 @@ kbd {
   .bar-left,
   .bar-right {
     display: contents;
-  }
-
-  .modes {
-    grid-area: modes;
-    width: 100%;
-    max-width: none;
   }
 
   .modes .mode {
@@ -1784,10 +1617,6 @@ kbd {
 
   .chat-actions {
     opacity: 0.65;
-  }
-
-  .shortcut-hint {
-    display: none;
   }
 }
 
@@ -2268,14 +2097,6 @@ kbd {
   transform: scale(0.92);
 }
 
-.mode {
-  transition: background 0.16s ease, color 0.16s ease, transform 0.16s ease;
-}
-
-.mode:active {
-  transform: scale(0.96);
-}
-
 /* The in-app setting must win over the media query above. */
 [data-motion="reduce"] *,
 [data-motion="reduce"] *::before,
@@ -2291,9 +2112,7 @@ kbd {
   .composer-bar {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto auto auto auto;
-    grid-template-areas:
-      "modes modes modes modes modes modes"
-      "attach model personality web mic send";
+    grid-template-areas: "attach model personality web mic send";
     gap: 6px;
     align-items: center;
   }

@@ -282,7 +282,7 @@ export function Settings({
               <section className="settings-section" aria-label="You">
                 <p className="settings-label">Your name</p>
                 <p className="settings-note">
-                  Aurora uses it in the welcome heading. It is saved in this browser and never sent to a provider.
+                  It is used in the welcome heading, saved in this browser, and never sent to a provider.
                 </p>
                 <label className="sr-only" htmlFor="user-name">
                   Your name
@@ -501,7 +501,7 @@ export function Settings({
                   ))}
                 </div>
 
-                <Row title="Accent" description="Used for the send button, the active mode and highlights.">
+                <Row title="Accent" description="Used for the send button and highlights.">
                   <div className="swatches" role="group" aria-label="Accent color">
                     {ACCENTS.map((accent) => (
                       <button
@@ -550,7 +550,7 @@ export function Settings({
               <section className="settings-section" aria-label="System prompt">
                 <p className="settings-label">System prompt</p>
                 <p className="settings-note">
-                  Added to Aurora’s instructions on every message. Leave it empty for the default assistant.
+                  Added to the assistant’s instructions on every message. Leave it empty for the default assistant.
                 </p>
                 <label className="sr-only" htmlFor="system-prompt">
                   System prompt

@@ -17,7 +17,6 @@
   }
 }
 
-
 /* ---------- accents ---------- */
 
 [data-accent="violet"] {
@@ -125,10 +124,6 @@
   border-color: rgba(22, 22, 28, 0.1);
 }
 
-[data-theme="light"] .brand-name {
-  color: #16161c;
-}
-
 [data-theme="light"] .new-chat-button {
   border-color: rgba(22, 22, 28, 0.12);
   background: rgba(255, 255, 255, 0.9);
@@ -193,47 +188,8 @@
   color: #14141a;
 }
 
-[data-theme="light"] .side-empty,
-[data-theme="light"] .sidebar-foot {
+[data-theme="light"] .side-empty {
   color: #66666f;
-}
-
-[data-theme="light"] .sidebar-foot {
-  border-top-color: rgba(22, 22, 28, 0.08);
-}
-
-[data-theme="light"] .foot-flame {
-  color: #8a7a63;
-}
-
-[data-theme="light"] .day {
-  border-color: rgba(22, 22, 28, 0.1);
-  background: rgba(22, 22, 28, 0.03);
-  color: #5d5d67;
-}
-
-[data-theme="light"] .day--done {
-  background: rgba(22, 22, 28, 0.1);
-  border-color: rgba(22, 22, 28, 0.16);
-  color: #33333b;
-}
-
-[data-theme="light"] .streak .flame {
-  color: #b09a7d;
-}
-
-[data-theme="light"] .streak-number {
-  color: #565049;
-}
-
-[data-theme="light"] .streak.is-lit .streak-number {
-  color: #241f19;
-}
-
-[data-theme="light"] .save-pill {
-  border-color: rgba(22, 22, 28, 0.08);
-  background: rgba(255, 255, 255, 0.8);
-  color: #62626c;
 }
 
 [data-theme="light"] .network-trigger {
@@ -363,19 +319,6 @@
   background: rgba(194, 69, 61, 0.1);
 }
 
-[data-theme="light"] .modes {
-  border-color: rgba(22, 22, 28, 0.1);
-  background: rgba(22, 22, 28, 0.03);
-}
-
-[data-theme="light"] .mode {
-  color: #5c5c66;
-}
-
-[data-theme="light"] .mode:hover {
-  color: #16161c;
-}
-
 [data-theme="light"] .send--stop {
   background: rgba(22, 22, 28, 0.08);
   border-color: rgba(22, 22, 28, 0.14);
@@ -502,11 +445,6 @@
   display: flex;
   align-items: center;
   gap: 6px;
-}
-
-.topbar-right .save-pill {
-  position: static;
-  transform: none;
 }
 
 /* ---------- math:class network ---------- */

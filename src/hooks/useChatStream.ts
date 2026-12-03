@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
-import type { Chat, ChatTurn, Message, Mode, Personality, PersistedState, Settings } from "../types";
+import type { Chat, ChatTurn, Message, Personality, PersistedState, Settings } from "../types";
 import { modelById, providerName } from "../types";
 import { aiErrorMessage, streamReply } from "../lib/ai";
 import {
@@ -16,7 +16,6 @@ import { uid } from "../lib/utils";
 interface StartOptions {
   chatId: string;
   history: ChatTurn[];
-  mode: Mode;
   personality: Personality;
   modelId: string;
   settings: Settings;
@@ -94,7 +93,6 @@ export function useChatStream(setState: Dispatch<SetStateAction<PersistedState>>
   async function start({
     chatId,
     history,
-    mode,
     personality,
     modelId,
     settings,
@@ -174,7 +172,6 @@ export function useChatStream(setState: Dispatch<SetStateAction<PersistedState>>
         const full = await streamReply({
           modelId,
           messages: turns,
-          mode,
           personality,
           signal: controller.signal,
           apiKey: settings.geminiKey,

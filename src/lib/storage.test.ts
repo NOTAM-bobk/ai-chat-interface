@@ -79,7 +79,6 @@ describe("chat storage", () => {
     expect(state.chats[0].messages[2].pending).toBeUndefined();
     expect(state.activity).toEqual(["2026-11-30"]);
     expect(state.prefs).toEqual({
-      mode: "Plan",
       provider: "groq",
       model: "groq:openai/gpt-oss-120b",
       personality: "balanced",
@@ -120,7 +119,6 @@ describe("chat storage", () => {
       activity: ["2026-11-30"],
       activeId: "c1",
       prefs: {
-        mode: "Plan",
         provider: "groq",
         model: "groq:llama-3.3-70b-versatile",
         personality: "engineer",
@@ -168,7 +166,6 @@ describe("chat storage", () => {
     expect(state.chats[0].title).toBe("From v2");
     expect(state.activeId).toBe("old");
     expect(state.prefs).toEqual({
-      mode: "Mission",
       provider: "puter",
       model: "puter:auto",
       personality: "balanced",
