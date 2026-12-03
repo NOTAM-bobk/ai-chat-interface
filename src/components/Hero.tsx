@@ -32,7 +32,11 @@ export function Hero({ provider, onOpenSettings, onSuggestion }: HeroProps) {
         </button>
         <span className="context-note">
           <span className="dot" aria-hidden="true" />
-          {provider === "puter" ? "Sign in with Puter" : "Server key · rate limited"}
+          {provider === "puter"
+            ? "Sign in with Puter"
+            : provider === "gemini"
+              ? "Your own key"
+              : "Server key · rate limited"}
         </span>
       </div>
 
