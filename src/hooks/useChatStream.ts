@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
-import type { Chat, ChatTurn, Message, Mode, PersistedState, Provider } from "../types";
+import type { Chat, ChatTurn, Message, Mode, PersistedState, Provider, Settings } from "../types";
 import { aiErrorMessage, streamReply } from "../lib/ai";
 import { uid } from "../lib/utils";
 
@@ -8,6 +8,7 @@ interface StartOptions {
   history: ChatTurn[];
   mode: Mode;
   provider: Provider;
+  settings: Settings;
   replaceId?: string;
 }
 
@@ -76,7 +77,7 @@ export function useChatStream(setState: Dispatch<SetStateAction<PersistedState>>
     }));
   }
 
-  async function start({ chatId, history, mode, provider, replaceId }: StartOptions) {
+  async function start({ chatId, history, mode, provider, settings, replaceId }: StartOptions) {
     stop();
     const runId = runRef.current + 1;
     runRef.current = runId;
@@ -113,6 +114,8 @@ export function useChatStream(setState: Dispatch<SetStateAction<PersistedState>>
         messages: history,
         mode,
         signal: controller.signal,
+        apiKey: settings.geminiKey,
+        personalPrompt: settings.systemPrompt,
         onDelta: (text) => {
           if (runRef.current !== runId) return;
           bufferRef.current += text;
