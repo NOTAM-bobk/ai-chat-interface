@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { Chat, ChatTurn, Message, Mode, Provider } from "./types";
+import type { Chat, ChatTurn, Message, Mode, Provider, Settings } from "./types";
 import { ChatView } from "./components/ChatView";
 import { Composer } from "./components/Composer";
 import { Hero } from "./components/Hero";
-import { Settings } from "./components/Settings";
+import { NetworkMenu } from "./components/NetworkMenu";
+import { Settings as SettingsDialog } from "./components/Settings";
 import { Sidebar } from "./components/Sidebar";
 import { StreakBar } from "./components/StreakBar";
 import { Toast, type ToastData } from "./components/Toast";
@@ -11,8 +12,9 @@ import { MenuIcon } from "./components/icons";
 import { useChatStream } from "./hooks/useChatStream";
 import { useMediaQuery } from "./hooks/useMediaQuery";
 import { usePersistentState } from "./hooks/usePersistentState";
+import { dataFilename, exportData } from "./lib/data";
 import { computeStreak, dayKey } from "./lib/dates";
-import { storageAvailable } from "./lib/storage";
+import { parseState, storageAvailable } from "./lib/storage";
 import { chatToMarkdown, downloadFile, slugify, truncate, uid } from "./lib/utils";
 
 interface ToastState extends ToastData {
@@ -32,6 +34,7 @@ export default function App() {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const burgerRef = useRef<HTMLButtonElement>(null);
   const wasSidebarOpen = useRef(false);
+  const previousStreamingRef = useRef<string | null>(null);
 
   const activeChat = useMemo(
     () => state.chats.find((chat) => chat.id === state.activeId) ?? null,
@@ -62,6 +65,38 @@ export default function App() {
   useEffect(() => {
     if (window.matchMedia("(min-width: 961px)").matches) textareaRef.current?.focus();
   }, []);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    root.dataset.theme = state.settings.theme;
+    root.dataset.accent = state.settings.accent;
+    root.dataset.width = state.settings.width;
+    root.dataset.motion = state.settings.reduceMotion ? "reduce" : "full";
+
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", state.settings.theme === "light" ? "#f8f7f4" : "#08080a");
+  }, [state.settings]);
+
+  useEffect(() => {
+    const wasStreaming = previousStreamingRef.current;
+    previousStreamingRef.current = streamingId;
+    if (!wasStreaming || streamingId) return;
+    if (!state.settings.notifyReplies) return;
+    if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
+    if (!document.hidden) return;
+
+    const chat = state.chats.find((item) => item.id === streamingChatId);
+    const reply = [...(chat?.messages ?? [])].reverse().find((message) => message.role === "assistant");
+    if (!reply?.content.trim()) return;
+
+    const notification = new Notification("Aurora — reply ready", {
+      body: truncate(reply.content.replace(/[#*`>]/g, ""), 120),
+    });
+    notification.onclick = () => {
+      window.focus();
+      notification.close();
+    };
+  }, [streamingId, streamingChatId, state.chats, state.settings.notifyReplies]);
 
   function notify(message: string) {
     setToast({ message });
@@ -107,7 +142,13 @@ export default function App() {
 
     setDraft("");
     setSidebarOpen(false);
-    void start({ chatId, history, mode: state.prefs.mode, provider: state.prefs.provider });
+    void start({
+      chatId,
+      history,
+      mode: state.prefs.mode,
+      provider: state.prefs.provider,
+      settings: state.settings,
+    });
   }
 
   function newChat() {
@@ -196,6 +237,7 @@ export default function App() {
       history,
       mode: state.prefs.mode,
       provider: state.prefs.provider,
+      settings: state.settings,
       replaceId: messageId,
     });
   }
@@ -215,9 +257,46 @@ export default function App() {
     setState((previous) => ({ ...previous, prefs: { ...previous.prefs, provider } }));
   }
 
+  function updateSettings(patch: Partial<Settings>) {
+    setState((previous) => ({ ...previous, settings: { ...previous.settings, ...patch } }));
+  }
+
+  function exportAllData() {
+    downloadFile(dataFilename(), exportData(state), "application/json");
+    notify("Backup downloaded. API keys stay on this device.");
+  }
+
+  function importData(file: File) {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const text = typeof reader.result === "string" ? reader.result : "";
+      const imported = parseState(text);
+      if (!imported) {
+        notify("That file isn’t an Aurora backup.");
+        return;
+      }
+      stop();
+      setState((previous) => ({
+        ...imported,
+        settings: { ...imported.settings, geminiKey: previous.settings.geminiKey },
+        activeId: imported.activeId ?? imported.chats[0]?.id ?? null,
+      }));
+      notify(`Imported ${imported.chats.length} ${imported.chats.length === 1 ? "chat" : "chats"}.`);
+    };
+    reader.onerror = () => notify("Couldn’t read that file.");
+    reader.readAsText(file);
+  }
+
   function clearChats() {
     stop();
-    setState({ version: 3, chats: [], activity: [], activeId: null, prefs: state.prefs });
+    setState({
+      version: 3,
+      chats: [],
+      activity: [],
+      activeId: null,
+      prefs: state.prefs,
+      settings: state.settings,
+    });
     setSettingsOpen(false);
     notify("All chats deleted.");
   }
@@ -296,6 +375,7 @@ export default function App() {
           >
             <MenuIcon />
           </button>
+          <NetworkMenu />
           <StreakBar activity={state.activity} />
           <span className="save-pill">
             <span className={`dot${storageOk ? "" : " dot--off"}`} aria-hidden="true" />
@@ -343,14 +423,18 @@ export default function App() {
               {storageOk
                 ? state.prefs.provider === "puter"
                   ? "Replies come from Puter — you’ll sign in on your first message. Chats stay in this browser."
-                  : "Replies come from Groq, which is rate limited. Chats stay in this browser."
+                  : state.prefs.provider === "gemini"
+                    ? state.settings.geminiKey
+                      ? "Replies come from Gemini using your own key. Chats stay in this browser."
+                      : "Add your Gemini key in Settings → API keys to get replies."
+                    : "Replies come from Groq, which is rate limited. Chats stay in this browser."
                 : "This browser blocks local storage, so chats won’t be saved."}
             </p>
           </div>
         </div>
       </main>
 
-      <Settings
+      <SettingsDialog
         open={settingsOpen}
         onClose={() => setSettingsOpen(false)}
         provider={state.prefs.provider}
@@ -359,6 +443,10 @@ export default function App() {
         onClearChats={clearChats}
         storageOk={storageOk}
         onNotify={notify}
+        settings={state.settings}
+        onSettingsChange={updateSettings}
+        onExportData={exportAllData}
+        onImportData={importData}
       />
 
       {toast ? (
