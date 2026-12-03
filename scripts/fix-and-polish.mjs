@@ -120,7 +120,21 @@ edit("src/components/Composer.tsx", [
           <PromptIcon /> Sandbox code is on — replies may run short scripts to check their work.
         </p>
       ) : null}`),
-  one(`) from "./icons";`, ""),
+]);
+
+edit("src/components/Composer.tsx", [
+  one(
+    `import { ArrowUpIcon, GlobeIcon, MicIcon, PlusIcon, StopIcon, XIcon } from "./icons";`,
+    `import {
+  ArrowUpIcon,
+  GlobeIcon,
+  MicIcon,
+  PlusIcon,
+  PromptIcon,
+  StopIcon,
+  XIcon,
+} from "./icons";`,
+  ),
 ]);
 
 edit("src/styles.css", [
@@ -187,21 +201,6 @@ edit("src/appearance.css", [
 }`, `[data-theme="light"] .network-trigger {
   background: #ffffff;
 }`),
-]);
-
-edit("src/components/Composer.tsx", [
-  one(
-    `import { ArrowUpIcon, GlobeIcon, MicIcon, PlusIcon, StopIcon, XIcon } from "./icons";`,
-    `import {
-  ArrowUpIcon,
-  GlobeIcon,
-  MicIcon,
-  PlusIcon,
-  PromptIcon,
-  StopIcon,
-  XIcon,
-} from "./icons";`,
-  ),
 ]);
 
 for (const [path, replacements] of edits) {
