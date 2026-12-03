@@ -1,0 +1,52 @@
+name: Restore the files a stale push overwrote
+
+on:
+  push:
+
+permissions:
+  contents: write
+
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Skip when the restore already landed
+        id: check
+        run: |
+          if git log -1 --format=%s | grep -q "^Restore the pre-feature files"; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Check out the feature versions
+        if: steps.check.outputs.skip == 'false'
+        run: |
+          git checkout 658c6d5 -- \
+            src/types.ts \
+            src/lib/storage.ts \
+            src/App.tsx \
+            src/components/ChatView.tsx \
+            src/components/Composer.tsx \
+            src/components/Sidebar.tsx \
+            src/components/StreakBar.tsx \
+            src/lib/ai.ts \
+            src/hooks/useChatStream.ts \
+            src/lib/storage.test.ts
+
+      - name: Commit and push
+        if: steps.check.outputs.skip == 'false'
+        run: |
+          git config user.name "NOTAM-bobk"
+          git config user.email "244591696+NOTAM-bobk@users.noreply.github.com"
+          git add src/types.ts src/lib/storage.ts src/App.tsx src/components/ChatView.tsx src/components/Composer.tsx src/components/Sidebar.tsx src/components/StreakBar.tsx src/lib/ai.ts src/hooks/useChatStream.ts src/lib/storage.test.ts
+          if git diff --cached --quiet; then
+            echo "nothing to restore"
+            exit 0
+          fi
+          git commit -m "Restore the pre-feature files a stale push overwrote"
+          git push
