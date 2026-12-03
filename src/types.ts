@@ -5,9 +5,14 @@ export interface Message {
   role: Role;
   content: string;
   createdAt: number;
-  attempt?: number;
   stopped?: boolean;
   pending?: boolean;
+  error?: string;
+}
+
+export interface ChatTurn {
+  role: Role;
+  content: string;
 }
 
 export interface Chat {
@@ -29,26 +34,33 @@ export const MODE_PLACEHOLDERS: Record<Mode, string> = {
   Skills: "What would you like to explore?",
 };
 
-export interface ModelOption {
-  id: string;
+export type Provider = "puter" | "groq" | "gemini";
+
+export interface ProviderOption {
+  id: Provider;
   name: string;
-  note: string;
+  summary: string;
 }
 
-export const MODELS: ModelOption[] = [
-  { id: "powerful-high", name: "Powerful High", note: "Deepest reasoning, slower" },
-  { id: "balanced", name: "Balanced", note: "The everyday default" },
-  { id: "fast", name: "Fast", note: "Quick drafts and small edits" },
+export const PROVIDERS: ProviderOption[] = [
+  { id: "puter", name: "Puter", summary: "Sign in with your Puter account. No API key." },
+  { id: "groq", name: "Groq", summary: "Uses the server-side key. Rate limited." },
+  {
+    id: "gemini",
+    name: "Gemini",
+    summary: "Bring your own Google AI Studio key. It stays in this browser.",
+  },
 ];
 
-export interface Attachment {
-  id: string;
-  name: string;
+export function providerName(id: Provider): string {
+  return PROVIDERS.find((provider) => provider.id === id)?.name ?? "Puter";
 }
+
+export const GEMINI_MODEL = "gemini-2.5-flash";
 
 export interface Prefs {
   mode: Mode;
-  modelId: string;
+  provider: Provider;
 }
 
 export type Theme = "dark" | "light";
@@ -91,14 +103,8 @@ export const DEFAULT_SETTINGS: Settings = {
   notifyReplies: false,
 };
 
-export const GEMINI_MODELS: Record<string, string> = {
-  "powerful-high": "gemini-2.5-pro",
-  balanced: "gemini-2.5-flash",
-  fast: "gemini-2.5-flash-lite",
-};
-
 export interface PersistedState {
-  version: 2;
+  version: 3;
   chats: Chat[];
   activity: string[];
   activeId: string | null;
