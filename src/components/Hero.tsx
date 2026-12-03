@@ -1,14 +1,14 @@
-import { SUGGESTIONS } from "../types";
-import { iconFor, Mascot } from "./icons";
-import { ModelMenu } from "./ModelMenu";
+import type { Provider } from "../types";
+import { providerName, SUGGESTIONS } from "../types";
+import { ChevronIcon, iconFor, Mascot, SparkIcon } from "./icons";
 
 interface HeroProps {
-  modelId: string;
-  onModelChange: (id: string) => void;
+  provider: Provider;
+  onOpenSettings: () => void;
   onSuggestion: (prompt: string) => void;
 }
 
-export function Hero({ modelId, onModelChange, onSuggestion }: HeroProps) {
+export function Hero({ provider, onOpenSettings, onSuggestion }: HeroProps) {
   return (
     <section className="hero" aria-labelledby="hero-title">
       <div className="hero-head">
@@ -20,10 +20,19 @@ export function Hero({ modelId, onModelChange, onSuggestion }: HeroProps) {
         <div className="mascot" aria-hidden="true">
           <Mascot />
         </div>
-        <ModelMenu value={modelId} onChange={onModelChange} variant="chip" />
+        <button
+          type="button"
+          className="chip"
+          onClick={onOpenSettings}
+          aria-label={`Provider: ${providerName(provider)}. Open settings`}
+        >
+          <SparkIcon className="chip-icon" />
+          <span>{providerName(provider)}</span>
+          <ChevronIcon className="chev" />
+        </button>
         <span className="context-note">
           <span className="dot" aria-hidden="true" />
-          Demo mode
+          {provider === "puter" ? "Sign in with Puter" : "Server key · rate limited"}
         </span>
       </div>
 
