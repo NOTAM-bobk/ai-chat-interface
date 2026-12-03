@@ -3,8 +3,9 @@ import type { Chat, Message, Mode, Provider } from "../types";
 import { providerName } from "../types";
 import { formatClock, formatFullDate } from "../lib/dates";
 import { copyText } from "../lib/utils";
-import { CheckIcon, CopyIcon, DownloadIcon, Mascot, RefreshIcon, TrashIcon } from "./icons";
+import { CheckIcon, CopyIcon, DownloadIcon, Mascot, RefreshIcon, ShareIcon, TrashIcon } from "./icons";
 import { RichText } from "./RichText";
+import { ShareDialog } from "./ShareDialog";
 
 interface ChatViewProps {
   chat: Chat;
@@ -32,6 +33,7 @@ export function ChatView({
   const userCountRef = useRef(0);
   const copyTimerRef = useRef<number | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [shareOpen, setShareOpen] = useState(false);
 
   useEffect(() => {
     const element = scrollRef.current;
@@ -86,6 +88,15 @@ export function ChatView({
           </p>
         </div>
         <div className="chat-head-actions">
+          <button
+            type="button"
+            className="share-button"
+            onClick={() => setShareOpen(true)}
+            aria-label="Share this chat"
+          >
+            <ShareIcon />
+            <span>Share</span>
+          </button>
           <button type="button" className="icon-btn" onClick={onExport} aria-label="Export chat as Markdown" title="Export as Markdown">
             <DownloadIcon />
           </button>
@@ -169,6 +180,10 @@ export function ChatView({
           );
         })}
       </div>
+
+      {shareOpen ? (
+        <ShareDialog chat={chat} onClose={() => setShareOpen(false)} onNotify={onNotify} />
+      ) : null}
     </section>
   );
 }
