@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Chat } from "../types";
 import { formatRelativeTime, groupChats } from "../lib/dates";
-import { CloseIcon, FlameIcon, Mascot, PencilIcon, PlusIcon, SearchIcon, TrashIcon } from "./icons";
+import { CloseIcon, FlameIcon, GearIcon, Mascot, PencilIcon, PlusIcon, SearchIcon, TrashIcon } from "./icons";
 
 interface SidebarProps {
   chats: Chat[];
@@ -13,6 +13,7 @@ interface SidebarProps {
   onNew: () => void;
   onDelete: (id: string) => void;
   onRename: (id: string, title: string) => void;
+  onOpenSettings: () => void;
   onClose: () => void;
 }
 
@@ -26,6 +27,7 @@ export function Sidebar({
   onNew,
   onDelete,
   onRename,
+  onOpenSettings,
   onClose,
 }: SidebarProps) {
   const [query, setQuery] = useState("");
@@ -105,7 +107,7 @@ export function Sidebar({
       ref={asideRef}
       id="chat-sidebar"
       className={`sidebar${open ? " is-open" : ""}`}
-      aria-label="Chat history"
+      aria-label="Saved chats"
       aria-hidden={hidden ? true : undefined}
       inert={hidden}
     >
@@ -154,7 +156,7 @@ export function Sidebar({
           />
         </div>
 
-        <nav className="chat-list" aria-label="Chats">
+        <nav className="chat-list" aria-label="Saved chats">
           {groups.length === 0 ? (
             <p className="side-empty">
               {chats.length === 0
@@ -228,6 +230,13 @@ export function Sidebar({
             ))
           )}
         </nav>
+
+        <div className="sidebar-actions">
+          <button type="button" className="side-action" onClick={onOpenSettings}>
+            <GearIcon />
+            <span>Settings</span>
+          </button>
+        </div>
 
         <div className="sidebar-foot">
           <p>
