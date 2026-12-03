@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { PersistedState } from "../types";
+import { DEFAULT_SETTINGS } from "../types";
 
 const memory = new Map<string, string>();
 const storage: Storage = {
@@ -28,7 +29,7 @@ Object.defineProperty(globalThis, "window", {
   value: { localStorage: storage },
 });
 
-const { LEGACY_STORAGE_KEY, loadState, saveState, STORAGE_KEY } = await import("./storage");
+const { loadState, saveState, STORAGE_KEY } = await import("./storage");
 
 const now = 1_800_000_000_000;
 
@@ -37,19 +38,20 @@ beforeEach(() => storage.clear());
 describe("chat storage", () => {
   it("returns defaults when nothing is stored", () => {
     expect(loadState()).toEqual({
-      version: 3,
+      version: 2,
       chats: [],
       activity: [],
       activeId: null,
-      prefs: { mode: "Build", provider: "puter" },
+      prefs: { mode: "Build", modelId: "powerful-high" },
+      settings: DEFAULT_SETTINGS,
     });
   });
 
-  it("drops empty replies, keeps errors and marks interrupted work as stopped", () => {
+  it("drops empty assistant messages and marks interrupted replies as stopped", () => {
     storage.setItem(
       STORAGE_KEY,
       JSON.stringify({
-        version: 3,
+        version: 2,
         chats: [
           {
             id: "c1",
@@ -59,46 +61,45 @@ describe("chat storage", () => {
             messages: [
               { id: "u1", role: "user", content: "Hi", createdAt: now - 10 },
               { id: "a1", role: "assistant", content: "", createdAt: now },
-              { id: "a2", role: "assistant", content: "", error: "Rate limited.", createdAt: now },
-              { id: "a3", role: "assistant", content: "Partial answer", createdAt: now, pending: true },
+              { id: "a2", role: "assistant", content: "Partial answer", createdAt: now, pending: true, attempt: 2 },
             ],
           },
         ],
         activity: ["2026-11-30", "2026-11-30", "not-a-day"],
         activeId: "c1",
-        prefs: { mode: "Plan", provider: "groq" },
+        prefs: { mode: "Plan", modelId: "balanced" },
       }),
     );
 
     const state = loadState();
-    expect(state.chats[0].messages).toHaveLength(3);
-    expect(state.chats[0].messages[1]).toMatchObject({ content: "", error: "Rate limited." });
-    expect(state.chats[0].messages[2]).toMatchObject({ content: "Partial answer", stopped: true });
-    expect(state.chats[0].messages[2].pending).toBeUndefined();
+    expect(state.chats[0].messages).toHaveLength(2);
+    expect(state.chats[0].messages[1]).toMatchObject({ content: "Partial answer", stopped: true, attempt: 2 });
+    expect(state.chats[0].messages[1].pending).toBeUndefined();
     expect(state.activity).toEqual(["2026-11-30"]);
-    expect(state.prefs).toEqual({ mode: "Plan", provider: "groq" });
+    expect(state.prefs).toEqual({ mode: "Plan", modelId: "balanced" });
   });
 
   it("clears a missing active chat and falls back for invalid preferences", () => {
     storage.setItem(
       STORAGE_KEY,
       JSON.stringify({
-        version: 3,
+        version: 2,
         chats: [],
         activity: [],
         activeId: "missing-chat",
-        prefs: { mode: "Nope", provider: "elsewhere" },
+        prefs: { mode: "Nope", modelId: "unknown-model" },
       }),
     );
 
     const state = loadState();
     expect(state.activeId).toBeNull();
-    expect(state.prefs).toEqual({ mode: "Build", provider: "puter" });
+    expect(state.prefs).toEqual({ mode: "Build", modelId: "powerful-high" });
+    expect(state.settings).toEqual(DEFAULT_SETTINGS);
   });
 
   it("round-trips a saved conversation", () => {
     const state: PersistedState = {
-      version: 3,
+      version: 2,
       chats: [
         {
           id: "c1",
@@ -110,40 +111,20 @@ describe("chat storage", () => {
       ],
       activity: ["2026-11-30"],
       activeId: "c1",
-      prefs: { mode: "Plan", provider: "groq" },
+      prefs: { mode: "Plan", modelId: "balanced" },
+      settings: {
+        theme: "light",
+        accent: "mint",
+        width: "wide",
+        reduceMotion: true,
+        systemPrompt: "Be brief.",
+        geminiKey: "AIza-test",
+        notifyReplies: true,
+      },
     };
 
     saveState(state);
     expect(loadState()).toEqual(state);
-  });
-
-  it("migrates v2 chats and removes the old key", () => {
-    storage.setItem(
-      LEGACY_STORAGE_KEY,
-      JSON.stringify({
-        version: 2,
-        chats: [
-          {
-            id: "old",
-            title: "From v2",
-            createdAt: now - 500,
-            updatedAt: now,
-            messages: [{ id: "m1", role: "user", content: "Still here", createdAt: now - 500 }],
-          },
-        ],
-        activity: ["2026-11-29"],
-        activeId: "old",
-        prefs: { mode: "Mission", modelId: "balanced" },
-      }),
-    );
-
-    const state = loadState();
-    expect(state.chats).toHaveLength(1);
-    expect(state.chats[0].title).toBe("From v2");
-    expect(state.activeId).toBe("old");
-    expect(state.prefs).toEqual({ mode: "Mission", provider: "puter" });
-    expect(storage.getItem(LEGACY_STORAGE_KEY)).toBeNull();
-    expect(storage.getItem(STORAGE_KEY)).not.toBeNull();
   });
 
   it("recovers from malformed storage", () => {
