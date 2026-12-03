@@ -1,11 +1,19 @@
-import type { Chat, Message, PersistedState, Prefs, Settings } from "../types";
-import { ACCENTS, DEFAULT_SETTINGS, PROVIDERS, WIDTHS } from "../types";
+import type { Attachment, Chat, Message, PersistedState, Prefs, Settings, SourceRef } from "../types";
+import {
+  ACCENTS,
+  DEFAULT_PREFS,
+  DEFAULT_SETTINGS,
+  MODES,
+  MODELS,
+  PERSONALITIES,
+  WIDTHS,
+  defaultModelForProvider,
+  providerForModel,
+} from "../types";
 import { uid } from "./utils";
 
 export const STORAGE_KEY = "aurora-chat:v3";
 export const LEGACY_STORAGE_KEY = "aurora-chat:v2";
-
-const DEFAULT_PREFS: Prefs = { provider: "puter" };
 
 function defaultState(): PersistedState {
   return {
@@ -20,6 +28,42 @@ function defaultState(): PersistedState {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
+}
+
+function sanitizeAttachments(value: unknown): Attachment[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+
+  const attachments: Attachment[] = [];
+  for (const item of value) {
+    if (!isRecord(item) || typeof item.name !== "string" || !item.name.trim()) continue;
+    const kind = item.kind === "image" ? "image" : item.kind === "text" ? "text" : null;
+    if (!kind) continue;
+
+    attachments.push({
+      id: typeof item.id === "string" && item.id ? item.id : uid("att"),
+      name: item.name.slice(0, 120),
+      kind,
+      mime: typeof item.mime === "string" ? item.mime.slice(0, 90) : "application/octet-stream",
+      size: typeof item.size === "number" && Number.isFinite(item.size) ? item.size : 0,
+    });
+  }
+
+  return attachments.length > 0 ? attachments.slice(0, 4) : undefined;
+}
+
+function sanitizeSources(value: unknown): SourceRef[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+
+  const sources: SourceRef[] = [];
+  for (const item of value) {
+    if (!isRecord(item)) continue;
+    if (typeof item.title !== "string" || typeof item.url !== "string") continue;
+    if (!/^https?:\/\//i.test(item.url)) continue;
+
+    sources.push({ title: item.title.slice(0, 140) || item.url, url: item.url.slice(0, 900) });
+  }
+
+  return sources.length > 0 ? sources.slice(0, 6) : undefined;
 }
 
 function sanitizeMessages(value: unknown): Message[] {
@@ -42,6 +86,8 @@ function sanitizeMessages(value: unknown): Message[] {
       createdAt: typeof item.createdAt === "number" ? item.createdAt : Date.now(),
       stopped: item.stopped === true || wasPending ? true : undefined,
       error,
+      attachments: sanitizeAttachments(item.attachments),
+      sources: sanitizeSources(item.sources),
     });
   }
   return messages;
@@ -74,10 +120,22 @@ function sanitizeActivity(value: unknown): string[] {
 
 function sanitizePrefs(value: unknown): Prefs {
   if (!isRecord(value)) return { ...DEFAULT_PREFS };
+
+  let model = DEFAULT_PREFS.model;
+  if (typeof value.model === "string" && MODELS.some((option) => option.id === value.model)) {
+    model = value.model;
+  } else if (typeof value.provider === "string") {
+    model = defaultModelForProvider(value.provider as Prefs["provider"]);
+  }
+
   return {
-    provider: PROVIDERS.some((option) => option.id === value.provider)
-      ? (value.provider as Prefs["provider"])
-      : DEFAULT_PREFS.provider,
+    mode: MODES.includes(value.mode as Prefs["mode"]) ? (value.mode as Prefs["mode"]) : DEFAULT_PREFS.mode,
+    provider: providerForModel(model),
+    model,
+    personality: PERSONALITIES.some((option) => option.id === value.personality)
+      ? (value.personality as Prefs["personality"])
+      : DEFAULT_PREFS.personality,
+    webSearch: value.webSearch === true,
   };
 }
 
@@ -94,7 +152,9 @@ function sanitizeSettings(value: unknown): Settings {
     reduceMotion: value.reduceMotion === true,
     systemPrompt: typeof value.systemPrompt === "string" ? value.systemPrompt.slice(0, 4000) : "",
     geminiKey: typeof value.geminiKey === "string" ? value.geminiKey.trim().slice(0, 300) : "",
-    notifyReplies: value.notifyReplies === true,
+    notifyReplies: value.notifyReplies !== false,
+    userName: typeof value.userName === "string" ? value.userName.trim().slice(0, 40) : "",
+    computerAccess: value.computerAccess === true,
   };
 }
 
@@ -147,10 +207,12 @@ export function parseState(raw: string): PersistedState | null {
     const parsed: unknown = JSON.parse(raw);
     if (!isRecord(parsed) || !Array.isArray(parsed.chats)) return null;
     const chats = sanitizeChats(parsed.chats);
+    if (chats.length === 0) return null;
     const activeId =
       typeof parsed.activeId === "string" && chats.some((chat) => chat.id === parsed.activeId)
         ? parsed.activeId
         : null;
+
     return {
       version: 3,
       chats,
@@ -165,22 +227,21 @@ export function parseState(raw: string): PersistedState | null {
 }
 
 export function saveState(state: PersistedState): void {
-  if (typeof window === "undefined") return;
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-  } catch (error) {
-    console.warn("Could not save chats to local storage", error);
+  } catch {
+    /* storage full or blocked */
   }
 }
 
-export function storageAvailable(): boolean {
+export const storageAvailable = (() => {
   if (typeof window === "undefined") return false;
   try {
-    const probe = `${STORAGE_KEY}:probe`;
-    window.localStorage.setItem(probe, "1");
-    window.localStorage.removeItem(probe);
+    const key = "aurora-chat:probe";
+    window.localStorage.setItem(key, "1");
+    window.localStorage.removeItem(key);
     return true;
   } catch {
     return false;
   }
-}
+})();
