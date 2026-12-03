@@ -1,9 +1,10 @@
 node_modules
 dist
 dist-ssr
-.vercel
+.wrangler
 .env
 .env.*
+.dev.vars
 *.local
 .DS_Store
 npm-debug.log*

@@ -1,0 +1,6 @@
+# Local Groq testing only: used by `npm run dev:worker` (wrangler dev).
+# In production the key lives as a Cloudflare secret: `wrangler secret put GROQ_API_KEY`.
+# Never commit this file.
+GROQ_API_KEY=
+# Optional: override the Groq model (default openai/gpt-oss-120b)
+# GROQ_MODEL=openai/gpt-oss-120b

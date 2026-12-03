@@ -3,11 +3,13 @@
   "private": true,
   "version": "2.0.0",
   "type": "module",
-  "description": "Aurora — a clean, minimal AI chat interface built with React.",
+  "description": "Aurora — a minimal AI chat with Puter and Groq, hosted on Cloudflare.",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
+    "dev:worker": "npm run build && npx --yes wrangler@4 dev",
+    "deploy": "npm run build && npx --yes wrangler@4 deploy",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
