@@ -1,16 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { Chat, Message, Mode } from "./types";
-import { MODELS } from "./types";
+import type { Chat, ChatTurn, Message, Mode, Provider } from "./types";
 import { ChatView } from "./components/ChatView";
 import { Composer } from "./components/Composer";
 import { Hero } from "./components/Hero";
+import { Settings } from "./components/Settings";
 import { Sidebar } from "./components/Sidebar";
 import { StreakBar } from "./components/StreakBar";
 import { Toast, type ToastData } from "./components/Toast";
 import { MenuIcon } from "./components/icons";
+import { useChatStream } from "./hooks/useChatStream";
 import { useMediaQuery } from "./hooks/useMediaQuery";
 import { usePersistentState } from "./hooks/usePersistentState";
-import { useSimulatedStream } from "./hooks/useSimulatedStream";
 import { computeStreak, dayKey } from "./lib/dates";
 import { storageAvailable } from "./lib/storage";
 import { chatToMarkdown, downloadFile, slugify, truncate, uid } from "./lib/utils";
@@ -21,9 +21,10 @@ interface ToastState extends ToastData {
 
 export default function App() {
   const [state, setState] = usePersistentState();
-  const { streamingId, start, stop } = useSimulatedStream(setState);
+  const { streamingId, start, stop } = useChatStream(setState);
   const [draft, setDraft] = useState("");
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [toast, setToast] = useState<ToastState | null>(null);
   const [storageOk] = useState(storageAvailable);
   const isMobile = useMediaQuery("(max-width: 960px)");
@@ -66,6 +67,11 @@ export default function App() {
     setToast({ message });
   }
 
+  function openSettings() {
+    setSidebarOpen(false);
+    setSettingsOpen(true);
+  }
+
   function sendMessage() {
     const text = draft.trim();
     if (!text || streamingId) return;
@@ -74,6 +80,12 @@ export default function App() {
     const chatId = activeChat?.id ?? uid("chat");
     const today = dayKey();
     const userMessage: Message = { id: uid("msg"), role: "user", content: text, createdAt: now };
+    const history: ChatTurn[] = [
+      ...(activeChat?.messages ?? [])
+        .map(({ role, content }) => ({ role, content }))
+        .filter((turn) => turn.content.trim()),
+      { role: "user", content: text },
+    ];
 
     setState((previous) => {
       const isExisting = previous.chats.some((chat) => chat.id === chatId);
@@ -95,7 +107,7 @@ export default function App() {
 
     setDraft("");
     setSidebarOpen(false);
-    start({ chatId, prompt: text, mode: state.prefs.mode, modelId: state.prefs.modelId });
+    void start({ chatId, history, mode: state.prefs.mode, provider: state.prefs.provider });
   }
 
   function newChat() {
@@ -172,20 +184,19 @@ export default function App() {
     if (!activeChat || streamingId) return;
     const index = activeChat.messages.findIndex((message) => message.id === messageId);
     if (index < 0) return;
-    const target = activeChat.messages[index];
-    const prompt = activeChat.messages
-      .slice(0, index)
-      .reverse()
-      .find((message) => message.role === "user")?.content;
-    if (!prompt) return;
 
-    start({
+    const history: ChatTurn[] = activeChat.messages
+      .slice(0, index)
+      .map(({ role, content }) => ({ role, content }))
+      .filter((turn) => turn.content.trim());
+    if (!history.some((turn) => turn.role === "user")) return;
+
+    void start({
       chatId: activeChat.id,
-      prompt,
+      history,
       mode: state.prefs.mode,
-      modelId: state.prefs.modelId,
-      replaceId: target.id,
-      attempt: (target.attempt ?? 0) + 1,
+      provider: state.prefs.provider,
+      replaceId: messageId,
     });
   }
 
@@ -199,14 +210,16 @@ export default function App() {
     setState((previous) => ({ ...previous, prefs: { ...previous.prefs, mode } }));
   }
 
-  function setModel(modelId: string) {
-    setState((previous) => ({
-      ...previous,
-      prefs: {
-        ...previous.prefs,
-        modelId: MODELS.some((model) => model.id === modelId) ? modelId : previous.prefs.modelId,
-      },
-    }));
+  function setProvider(provider: Provider) {
+    if (streamingId) stop();
+    setState((previous) => ({ ...previous, prefs: { ...previous.prefs, provider } }));
+  }
+
+  function clearChats() {
+    stop();
+    setState({ version: 3, chats: [], activity: [], activeId: null, prefs: state.prefs });
+    setSettingsOpen(false);
+    notify("All chats deleted.");
   }
 
   const keyboardRef = useRef({ newChat, stop, sidebarOpen, streamingId });
@@ -253,6 +266,7 @@ export default function App() {
         onNew={newChat}
         onDelete={deleteChat}
         onRename={renameChat}
+        onOpenSettings={openSettings}
         onClose={() => setSidebarOpen(false)}
       />
 
@@ -295,7 +309,7 @@ export default function App() {
               chat={activeChat}
               streamingId={streamingId}
               mode={state.prefs.mode}
-              modelId={state.prefs.modelId}
+              provider={state.prefs.provider}
               onRegenerate={regenerate}
               onExport={exportChat}
               onDelete={() => deleteChat(activeChat.id)}
@@ -303,7 +317,11 @@ export default function App() {
             />
           ) : (
             <div className="hero-scroll">
-              <Hero modelId={state.prefs.modelId} onModelChange={setModel} onSuggestion={applySuggestion} />
+              <Hero
+                provider={state.prefs.provider}
+                onOpenSettings={openSettings}
+                onSuggestion={applySuggestion}
+              />
             </div>
           )}
 
@@ -317,18 +335,31 @@ export default function App() {
               streaming={streamingId !== null}
               mode={state.prefs.mode}
               onModeChange={setMode}
-              modelId={state.prefs.modelId}
-              onModelChange={setModel}
+              provider={state.prefs.provider}
+              onOpenSettings={openSettings}
               textareaRef={textareaRef}
             />
             <p className="foot">
               {storageOk
-                ? "Demo interface — replies are simulated locally. Chats stay in this browser."
+                ? state.prefs.provider === "puter"
+                  ? "Replies come from Puter — you’ll sign in on your first message. Chats stay in this browser."
+                  : "Replies come from Groq, which is rate limited. Chats stay in this browser."
                 : "This browser blocks local storage, so chats won’t be saved."}
             </p>
           </div>
         </div>
       </main>
+
+      <Settings
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        provider={state.prefs.provider}
+        onProviderChange={setProvider}
+        chatCount={state.chats.length}
+        onClearChats={clearChats}
+        storageOk={storageOk}
+        onNotify={notify}
+      />
 
       {toast ? (
         <Toast
