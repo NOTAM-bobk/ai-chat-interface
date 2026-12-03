@@ -352,7 +352,7 @@ export function GlobeIcon({ className }: IconProps) {
   return (
     <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
       <circle cx="12" cy="12" r="8.5" {...stroke} />
-      <path d="M3.5 12h17M12 3.5c2.4 2.3 3.6 5.2 3.6 8.5S14.4 19.8 12 22c-2.4-2.2-3.6-5.2-3.6-8.5S9.6 5.8 12 3.5Z" {...stroke} />
+      <path d="M3.5 12h17M12 3.5c2.4 2.3 3.6 5.2 3.6 8.5S14.4 18.2 12 20.5c-2.4-2.3-3.6-5.2-3.6-8.5S9.6 5.8 12 3.5Z" {...stroke} />
     </svg>
   );
 }

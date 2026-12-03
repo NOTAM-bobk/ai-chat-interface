@@ -109,18 +109,14 @@ async function geminiError(response: Response): Promise<AiError> {
     detail = "";
   }
 
+  // Providers share aiErrorMessage, so Gemini errors carry no Groq-specific status.
   if (response.status === 400 || response.status === 403) {
-    return new AiError(
-      detail || "Gemini rejected the API key. Check it in Settings → API keys.",
-      { status: response.status },
-    );
+    return new AiError(detail || "Gemini rejected the API key. Check it in Settings → API keys.");
   }
   if (response.status === 429) {
-    return new AiError(detail || "Gemini rate limit reached for your key. Try again shortly.", {
-      status: 429,
-    });
+    return new AiError(detail || "Gemini rate limit reached for your key. Try again shortly.");
   }
-  return new AiError(detail || "Gemini couldn’t answer that request.", { status: response.status });
+  return new AiError(detail || "Gemini couldn’t answer that request.");
 }
 
 interface GeminiOptions {
