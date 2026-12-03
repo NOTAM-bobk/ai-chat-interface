@@ -5,14 +5,9 @@ export interface Message {
   role: Role;
   content: string;
   createdAt: number;
+  attempt?: number;
   stopped?: boolean;
   pending?: boolean;
-  error?: string;
-}
-
-export interface ChatTurn {
-  role: Role;
-  content: string;
 }
 
 export interface Chat {
@@ -34,34 +29,81 @@ export const MODE_PLACEHOLDERS: Record<Mode, string> = {
   Skills: "What would you like to explore?",
 };
 
-export type Provider = "puter" | "groq";
-
-export interface ProviderOption {
-  id: Provider;
+export interface ModelOption {
+  id: string;
   name: string;
-  summary: string;
+  note: string;
 }
 
-export const PROVIDERS: ProviderOption[] = [
-  { id: "puter", name: "Puter", summary: "Sign in with your Puter account. No API key." },
-  { id: "groq", name: "Groq", summary: "Uses the server-side key. Rate limited." },
+export const MODELS: ModelOption[] = [
+  { id: "powerful-high", name: "Powerful High", note: "Deepest reasoning, slower" },
+  { id: "balanced", name: "Balanced", note: "The everyday default" },
+  { id: "fast", name: "Fast", note: "Quick drafts and small edits" },
 ];
 
-export function providerName(id: Provider): string {
-  return PROVIDERS.find((provider) => provider.id === id)?.name ?? "Puter";
+export interface Attachment {
+  id: string;
+  name: string;
 }
 
 export interface Prefs {
   mode: Mode;
-  provider: Provider;
+  modelId: string;
 }
 
+export type Theme = "dark" | "light";
+
+export type AccentId = "sand" | "violet" | "mint" | "rose" | "sky";
+
+export const ACCENTS: { id: AccentId; name: string }[] = [
+  { id: "sand", name: "Sand" },
+  { id: "violet", name: "Violet" },
+  { id: "mint", name: "Mint" },
+  { id: "rose", name: "Rose" },
+  { id: "sky", name: "Sky" },
+];
+
+export type MessageWidth = "narrow" | "normal" | "wide";
+
+export const WIDTHS: { id: MessageWidth; name: string }[] = [
+  { id: "narrow", name: "Narrow" },
+  { id: "normal", name: "Normal" },
+  { id: "wide", name: "Wide" },
+];
+
+export interface Settings {
+  theme: Theme;
+  accent: AccentId;
+  width: MessageWidth;
+  reduceMotion: boolean;
+  systemPrompt: string;
+  geminiKey: string;
+  notifyReplies: boolean;
+}
+
+export const DEFAULT_SETTINGS: Settings = {
+  theme: "dark",
+  accent: "sand",
+  width: "normal",
+  reduceMotion: false,
+  systemPrompt: "",
+  geminiKey: "",
+  notifyReplies: false,
+};
+
+export const GEMINI_MODELS: Record<string, string> = {
+  "powerful-high": "gemini-2.5-pro",
+  balanced: "gemini-2.5-flash",
+  fast: "gemini-2.5-flash-lite",
+};
+
 export interface PersistedState {
-  version: 3;
+  version: 2;
   chats: Chat[];
   activity: string[];
   activeId: string | null;
   prefs: Prefs;
+  settings: Settings;
 }
 
 export interface Suggestion {

@@ -55,6 +55,12 @@ export async function copyText(text: string): Promise<boolean> {
   }
 }
 
+export function chatToPlainText(chat: Chat): string {
+  return chat.messages
+    .map((message) => `${message.role === "user" ? "You" : "Aurora"}: ${message.content}`)
+    .join("\n\n");
+}
+
 export function chatToMarkdown(chat: Chat): string {
   const lines = [
     `# ${chat.title}`,
