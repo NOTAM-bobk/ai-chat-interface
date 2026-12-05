@@ -213,7 +213,7 @@ export interface Settings {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
-  theme: "dark",
+  theme: "light",
   accent: "ink",
   width: "normal",
   reduceMotion: false,
