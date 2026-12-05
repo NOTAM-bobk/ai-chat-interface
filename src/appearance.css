@@ -1,9 +1,37 @@
 /* ---------------------------------------------------------------------------
-   Appearance: the light theme, the one accent family, thread width and motion.
-   The base tokens and every component rule live in styles.css.
+   Appearance: the token contract, the four accents, the light theme, thread
+   width and motion. styles.css consumes these tokens for layout and parts;
+   ui.css shapes the shell on top of them.
    --------------------------------------------------------------------------- */
 
-/* ---------- accent ------------------------------------------------------ */
+/* ---------- tokens (dark) ------------------------------------------------ */
+
+:root {
+  --bg: #0b0e12;
+  --surface: #10141a;
+  --surface-2: #151a21;
+  --raised: #1a2028;
+  --line: rgba(230, 240, 246, 0.07);
+  --line-2: rgba(230, 240, 246, 0.13);
+  --text: #e7edf2;
+  --text-2: #bcc6cf;
+  --muted: #828e9a;
+  --muted-2: #78848f;
+  --danger: #e08b83;
+  --danger-soft: rgba(224, 139, 131, 0.12);
+  --ok: #93c4a8;
+
+  --r-control: 9px;
+  --r-card: 13px;
+  --r-panel: 16px;
+  --sidebar-w: 268px;
+  --thread-w: 728px;
+
+  --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --sans: "Instrument Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+/* ---------- accents (dark) ---------------------------------------------- */
 
 [data-accent="ink"] {
   --accent: #7fa6f2;
@@ -13,7 +41,7 @@
 
 [data-accent="moss"] {
   --accent: #93c4a8;
-  --accent-ink: #0b1118;
+  --accent-ink: #0a1410;
   --accent-soft: rgba(147, 196, 168, 0.13);
 }
 
@@ -29,111 +57,74 @@
   --accent-soft: rgba(189, 164, 233, 0.13);
 }
 
-/* ---------- light theme ------------------------------------------------- */
+/* ---------- light theme -------------------------------------------------- */
 
 [data-theme="light"] {
-  --bg: #f3f5f7;
+  --bg: #f4f6f5;
   --surface: #ffffff;
-  --surface-2: #f7f9fb;
+  --surface-2: #f2f5f4;
   --raised: #ffffff;
-  --line: rgba(18, 30, 44, 0.09);
-  --line-2: rgba(18, 30, 44, 0.16);
-  --text: #121a23;
-  --text-2: #26313d;
-  --muted: #5a6672;
-  --muted-2: #626d79;
-  --accent: #2f5f9e;
+  --line: rgba(14, 30, 26, 0.1);
+  --line-2: rgba(14, 30, 26, 0.17);
+  --text: #0e1512;
+  --text-2: #2a3632;
+  --muted: #55605b;
+  --muted-2: #66716b;
+  --accent: #2f6b4a;
   --accent-ink: #ffffff;
-  --accent-soft: rgba(47, 95, 158, 0.1);
-  --danger: #ad4137;
-  --danger-soft: rgba(173, 65, 55, 0.09);
-  --ok: #2c8a5c;
+  --accent-soft: rgba(47, 107, 74, 0.1);
+  --danger: #a8453c;
+  --danger-soft: rgba(168, 69, 60, 0.09);
+  --ok: #2b7d55;
+}
+
+[data-theme="light"][data-accent="ink"] {
+  --accent: #24548c;
+  --accent-ink: #ffffff;
+  --accent-soft: rgba(36, 84, 140, 0.1);
 }
 
 [data-theme="light"][data-accent="moss"] {
-  --accent: #2e6b4a;
+  --accent: #2f6b4a;
   --accent-ink: #ffffff;
-  --accent-soft: rgba(46, 107, 74, 0.1);
+  --accent-soft: rgba(47, 107, 74, 0.1);
 }
 
 [data-theme="light"][data-accent="clay"] {
-  --accent: #8f4d2c;
+  --accent: #8f5230;
   --accent-ink: #ffffff;
-  --accent-soft: rgba(143, 77, 44, 0.1);
+  --accent-soft: rgba(143, 82, 48, 0.1);
 }
 
 [data-theme="light"][data-accent="plum"] {
-  --accent: #5e4a8f;
+  --accent: #5f4a8a;
   --accent-ink: #ffffff;
-  --accent-soft: rgba(94, 74, 143, 0.1);
-}
-
-[data-theme="light"] .composer {
-  background: var(--surface);
-}
-
-[data-theme="light"] .composer:focus-within {
-  border-color: rgba(47, 95, 158, 0.38);
-}
-
-[data-theme="light"] .msg--user .bubble {
-  background: var(--surface-2);
-  border-color: var(--line-2);
-}
-
-[data-theme="light"] .network-trigger,
-[data-theme="light"] .chip,
-[data-theme="light"] .btn,
-[data-theme="light"] .new-chat-button {
-  background: var(--surface);
-}
-
-[data-theme="light"] .network-trigger:hover,
-[data-theme="light"] .network-trigger.is-open,
-[data-theme="light"] .chip:hover,
-[data-theme="light"] .btn:hover:not(:disabled),
-[data-theme="light"] .new-chat-button:hover,
-[data-theme="light"] .icon-btn:hover,
-[data-theme="light"] .side-action:hover,
-[data-theme="light"] .share-button:hover,
-[data-theme="light"] .picker-btn:hover,
-[data-theme="light"] .picker-btn.is-open,
-[data-theme="light"] .chat-item:hover,
-[data-theme="light"] .share-option:hover,
-[data-theme="light"] .settings-nav-btn:hover,
-[data-theme="light"] .setting-option:hover {
-  background: var(--surface-2);
-}
-
-[data-theme="light"] .chat-item.is-active {
-  background: rgba(18, 30, 44, 0.05);
-}
-
-[data-theme="light"] .segment.is-active {
-  background: rgba(18, 30, 44, 0.06);
-}
-
-[data-theme="light"] dialog::backdrop {
-  background: rgba(18, 26, 36, 0.35);
+  --accent-soft: rgba(95, 74, 138, 0.1);
 }
 
 [data-theme="light"] ::selection {
   background: var(--accent-soft);
+  color: var(--text);
 }
 
+[data-theme="light"] dialog::backdrop {
+  background: rgba(12, 20, 17, 0.34);
+}
+
+/* The settings preview tiles are drawn with ink, so light mode re-inks them. */
 [data-theme="light"] .tp-side {
-  background: rgba(18, 30, 44, 0.07);
+  background: rgba(14, 30, 26, 0.08);
 }
 
 [data-theme="light"] .tp-bubble {
-  background: rgba(18, 30, 44, 0.13);
+  background: rgba(14, 30, 26, 0.14);
 }
 
 [data-theme="light"] .tp-line {
-  background: rgba(18, 30, 44, 0.09);
+  background: rgba(14, 30, 26, 0.1);
 }
 
-/* ---------- thread width ------------------------------------------------ */
+/* ---------- thread width ------------------------------------------------- */
 
 [data-width="narrow"] {
   --thread-w: 620px;
