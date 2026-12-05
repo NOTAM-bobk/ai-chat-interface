@@ -212,9 +212,7 @@ export function Sidebar({
         <nav className="chat-list" aria-label="Saved chats">
           {groups.length === 0 ? (
             <p className="side-empty">
-              {chats.length === 0
-                ? "No conversations yet. Your chats will appear here, saved on this device."
-                : "No chats match that search."}
+              {chats.length === 0 ? "No chats yet." : "No matches."}
             </p>
           ) : (
             groups.map((group) => (
