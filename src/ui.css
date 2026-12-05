@@ -1,8 +1,8 @@
 /* ---------------------------------------------------------------------------
    Chat surface.
-   Loaded last so it can set the light palette and reshape the three pieces
-   that carry the look: the sidebar, the greeting and the composer. Dark theme
-   keeps its own colours and inherits the layout changes.
+   Loaded last so it can set the light palette and reshape the shell: the
+   sidebar, the greeting, the composer and the menus. Dark theme keeps its
+   colours and inherits the layout.
    --------------------------------------------------------------------------- */
 
 [data-theme="light"] {
@@ -56,20 +56,14 @@
   align-items: center;
   gap: 6px;
   min-height: 44px;
-  padding: 0 4px 0 10px;
+  padding: 0 4px;
 }
 
-.sidebar-head::before {
-  content: "Aurora";
+.sidebar-head .network-trigger {
   flex: 1;
   min-width: 0;
-  font-size: 19px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  color: var(--text);
 }
 
-.sidebar-head .network-trigger,
 .sidebar-head .icon-btn {
   flex: none;
 }
@@ -190,16 +184,6 @@
   gap: 10px;
 }
 
-.topbar::after {
-  content: "Aurora";
-  flex: 1;
-  text-align: center;
-  font-size: 15px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  color: var(--text);
-}
-
 .topbar .burger {
   width: 36px;
   height: 36px;
@@ -284,8 +268,11 @@
 }
 
 .chat-head-text p {
-  color: var(--muted);
-  font-size: 12px;
+  display: none;
+}
+
+.share-button span {
+  display: none;
 }
 
 .thread {
@@ -405,19 +392,22 @@
   background: var(--surface-2);
 }
 
-.composer-bar .attach {
-  background: var(--surface-2);
-  color: var(--text);
+.composer-bar .picker-btn {
+  height: 34px;
   border-radius: 999px;
+  padding: 0 7px;
 }
 
-[data-theme="light"] .composer-bar .attach,
-[data-theme="light"] .composer-bar .icon-btn:hover {
+[data-theme="light"] .composer-bar .picker--add .picker-btn {
+  background: #f4f4f4;
+  color: #0d0d0d;
+}
+
+[data-theme="light"] .composer-bar .picker-btn:hover {
   background: #f4f4f4;
 }
 
-.composer-bar .icon-btn.is-on {
-  color: var(--text);
+.composer-bar .picker--add.is-active .picker-btn {
   background: var(--surface-2);
   box-shadow: inset 0 0 0 1px var(--line-2);
 }
@@ -429,11 +419,16 @@
   border-radius: 999px;
   background: var(--text);
   color: var(--bg);
+  transition: transform 0.16s var(--ease), background 0.16s var(--ease);
 }
 
 [data-theme="light"] .send {
   background: #0d0d0d;
   color: #ffffff;
+}
+
+.send:hover:not(:disabled) {
+  transform: scale(1.05);
 }
 
 .send--stop {
@@ -442,12 +437,121 @@
 }
 
 .foot {
-  margin-top: 10px;
-  text-align: center;
-  padding-left: 0;
-  color: var(--muted-2);
-  font-size: 11px;
+  display: none;
 }
+
+/* ---------- menus -------------------------------------------------------- */
+
+.picker-panel {
+  width: min(300px, calc(100vw - 28px));
+  max-height: min(420px, 62vh);
+}
+
+/* The add and model menus sit at the left edge, so they open rightwards. */
+.picker--add .picker-panel,
+.picker--model .picker-panel {
+  left: 0;
+  right: auto;
+}
+
+.picker-sep {
+  height: 1px;
+  margin: 5px 6px;
+  background: var(--line);
+}
+
+.picker--add .picker-title {
+  display: none;
+}
+
+.add-menu {
+  padding: 3px;
+}
+
+.add-menu .picker-item-name {
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.add-menu .picker-check {
+  color: var(--text);
+}
+
+/* ---------- desktop ------------------------------------------------------ */
+
+@media (min-width: 961px) {
+  .hero {
+    max-width: 780px;
+    padding-top: clamp(88px, 20vh, 176px);
+  }
+
+  .chat-view {
+    max-width: 780px;
+  }
+
+  .chat-head {
+    position: sticky;
+    top: 0;
+    z-index: 6;
+    background: var(--bg);
+  }
+
+  .composer-tail {
+    max-width: 780px;
+    padding-bottom: 18px;
+  }
+
+  .composer textarea {
+    padding: 18px 22px 4px;
+  }
+
+  .suggestion {
+    min-height: 52px;
+  }
+}
+
+/* ---------- motion ------------------------------------------------------- */
+
+@keyframes riseIn {
+  from {
+    opacity: 0;
+    transform: translateY(7px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.hero-copy h1 {
+  animation: riseIn 0.3s var(--ease) both;
+}
+
+.suggestion {
+  animation: riseIn 0.26s var(--ease) both;
+}
+
+.suggestion:nth-child(2) {
+  animation-delay: 0.05s;
+}
+
+.suggestion:nth-child(3) {
+  animation-delay: 0.1s;
+}
+
+.composer {
+  animation: riseIn 0.26s var(--ease) both;
+}
+
+.msg {
+  animation: riseIn 0.22s var(--ease) both;
+}
+
+.sidebar {
+  transition: transform 0.24s var(--ease);
+}
+
+/* ---------- small screens ------------------------------------------------ */
 
 @media (max-width: 960px) {
   .sidebar {
@@ -456,10 +560,6 @@
 
   [data-theme="dark"] .sidebar {
     background: var(--surface);
-  }
-
-  .sidebar-head .network-trigger {
-    display: none;
   }
 
   .hero {
@@ -478,11 +578,6 @@
 
 /* Phones: keep the composer to icons so the send button never gets pushed out. */
 @media (max-width: 700px) {
-  .composer-bar .picker-btn {
-    max-width: none;
-    padding: 0 4px;
-  }
-
   .composer-bar .picker-value,
   .composer-bar .picker-btn .chev {
     display: none;
@@ -493,9 +588,7 @@
     padding: 14px 18px 2px;
   }
 
-  /* Two secondary toggles live in Settings on small screens. */
-  .composer-bar .picker--personality,
-  .composer-bar .bar-left > .icon-btn.web + .icon-btn.web {
+  .composer-bar .picker--personality {
     display: none;
   }
 }
