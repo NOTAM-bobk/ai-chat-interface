@@ -3,6 +3,7 @@ import type {
   Attachment,
   Chat,
   ChatTurn,
+  Feedback,
   Message,
   Personality,
   Settings,
@@ -26,12 +27,25 @@ import { chatToMarkdown, downloadFile, slugify, truncate, uid } from "./lib/util
 
 interface ToastState extends ToastData {
   deletedChat?: Chat;
+  /** A one-off undo for an action that is not a chat deletion (message edits). */
+  undo?: () => void;
 }
 
 export default function App() {
   const [state, setState] = usePersistentState();
   const [toast, setToast] = useState<ToastState | null>(null);
-  const notify = useCallback((message: string) => setToast({ message }), []);
+  // While an undo toast is up, other notices wait their turn instead of
+  // replacing the only way to undo the edit that produced it.
+  const noticeQueue = useRef<string[]>([]);
+  const notify = useCallback((message: string) => {
+    setToast((current) => {
+      if (current && (current.undo || current.deletedChat)) {
+        noticeQueue.current.push(message);
+        return current;
+      }
+      return { message };
+    });
+  }, []);
   const { streamingId, searchingId, start, stop } = useChatStream(setState, notify);
   const [draft, setDraft] = useState("");
   const [files, setFiles] = useState<Attachment[]>([]);
@@ -67,9 +81,12 @@ export default function App() {
   }, [sidebarOpen, isMobile]);
 
   useEffect(() => {
-    if (!toast) return;
-    const timer = window.setTimeout(() => setToast(null), toast.deletedChat ? 7000 : 3200);
-    return () => window.clearTimeout(timer);
+    if (toast) {
+      const timer = window.setTimeout(() => setToast(null), toast.deletedChat || toast.undo ? 7000 : 3200);
+      return () => window.clearTimeout(timer);
+    }
+    const queued = noticeQueue.current.shift();
+    if (queued) setToast({ message: queued });
   }, [toast]);
 
   useEffect(() => {
@@ -294,6 +311,95 @@ export default function App() {
     });
   }
 
+  function setFeedback(messageId: string, value: Feedback) {
+    setState((previous) => ({
+      ...previous,
+      chats: previous.chats.map((chat) =>
+        chat.messages.some((message) => message.id === messageId)
+          ? {
+              ...chat,
+              messages: chat.messages.map((message) =>
+                message.id === messageId
+                  ? { ...message, feedback: message.feedback === value ? undefined : value }
+                  : message,
+              ),
+            }
+          : chat,
+      ),
+    }));
+  }
+
+  /**
+   * Rewrite a user message and regenerate from it. Everything after it is
+   * discarded only once this runs (the composer keeps the text until Save), and
+   * the toast can put the old branch back.
+   */
+  function editMessage(messageId: string, content: string) {
+    if (!activeChat) return;
+    const index = activeChat.messages.findIndex((message) => message.id === messageId);
+    if (index < 0) return;
+    const target = activeChat.messages[index];
+    if (target.role !== "user" || !content.trim()) return;
+
+    const chatId = activeChat.id;
+    const before = activeChat.messages.slice(0, index);
+    const snapshot = activeChat.messages;
+    const edited: Message = {
+      ...target,
+      content,
+      createdAt: Date.now(),
+      stopped: false,
+      pending: false,
+      error: undefined,
+      sources: undefined,
+      feedback: undefined,
+    };
+
+    const history: ChatTurn[] = before
+      .map(({ role, content: text, attachments }) => ({
+        role,
+        content: text,
+        attachments: attachments?.filter((attachment) => attachment.kind === "image"),
+      }))
+      .filter((turn) => turn.content.trim());
+    history.push({
+      role: "user",
+      content,
+      attachments: edited.attachments?.filter((attachment) => attachment.kind === "image"),
+    });
+    if (!history.some((turn) => turn.role === "user")) return;
+
+    setState((previous) => ({
+      ...previous,
+      chats: previous.chats.map((chat) =>
+        chat.id === chatId ? { ...chat, updatedAt: Date.now(), messages: [...before, edited] } : chat,
+      ),
+    }));
+
+    setToast({
+      message: "Message updated. The replies after it were replaced.",
+      undo: () => {
+        stop();
+        setState((previous) => ({
+          ...previous,
+          chats: previous.chats.map((chat) =>
+            chat.id === chatId ? { ...chat, messages: snapshot } : chat,
+          ),
+        }));
+        setToast(null);
+      },
+    });
+
+    void start({
+      chatId,
+      history,
+      personality: state.prefs.personality,
+      modelId: state.prefs.model,
+      settings: state.settings,
+      webSearch: state.prefs.webSearch,
+    });
+  }
+
   function exportChatById(id: string) {
     const chat = state.chats.find((item) => item.id === id);
     if (!chat) return;
@@ -448,6 +554,8 @@ export default function App() {
               searchingId={searchingId}
               modelId={state.prefs.model}
               onRegenerate={regenerate}
+              onEdit={editMessage}
+              onFeedback={setFeedback}
               onExport={exportChat}
               onDelete={() => deleteChat(activeChat.id)}
               onNotify={notify}
@@ -513,7 +621,7 @@ export default function App() {
       {toast ? (
         <Toast
           toast={toast}
-          onUndo={toast.deletedChat ? undoDelete : undefined}
+          onUndo={toast.deletedChat ? undoDelete : toast.undo}
           onDismiss={() => setToast(null)}
         />
       ) : null}
