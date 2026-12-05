@@ -40,16 +40,24 @@ function autoTitle(text: string): string {
   return title.charAt(0).toUpperCase() + title.slice(1);
 }
 
-/** Only replaces a title the app generated, never one the user typed. */
+/**
+ * Replaces a title the app generated, never one the user typed. Short first
+ * messages are compared too, so "lisbon trip" still becomes a clean title.
+ */
 function retitle(current: string, question: string): string {
   const asked = question.replace(/\s+/g, " ").trim();
   if (!asked) return current;
-  const head = asked.slice(0, 18).toLowerCase();
-  const existing = current.replace(/…$/, "").toLowerCase();
-  if (!current.trim() || existing === head || current.length > 48) {
-    return autoTitle(asked);
-  }
-  return current;
+
+  const askedLower = asked.toLowerCase();
+  const currentLower = current.replace(/…$/, "").toLowerCase().trim();
+  const looksGenerated =
+    !currentLower ||
+    askedLower.startsWith(currentLower) ||
+    currentLower.startsWith(askedLower.slice(0, 24)) ||
+    current.endsWith("…") ||
+    current.length > 48;
+
+  return looksGenerated ? autoTitle(asked) : current;
 }
 
 export function useChatStream(setState: Dispatch<SetStateAction<PersistedState>>) {
