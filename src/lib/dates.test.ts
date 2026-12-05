@@ -1,49 +1,59 @@
 import { describe, expect, it } from "vitest";
-import { computeStreak, dayKey } from "./dates";
+import type { Chat } from "../types";
+import { formatRelativeTime, groupChats, startOfDay } from "./dates";
 
 const now = new Date(2026, 10, 30, 12, 0, 0); // Monday, 30 November 2026 (local time)
 
-function keyOffset(offset: number): string {
-  const date = new Date(now);
-  date.setDate(now.getDate() + offset);
-  return dayKey(date);
+function chatAt(id: string, updatedAt: number): Chat {
+  return {
+    id,
+    title: id,
+    createdAt: updatedAt,
+    updatedAt,
+    messages: [{ id: `${id}-m`, role: "user", content: "Hi", createdAt: updatedAt }],
+  };
 }
 
-describe("computeStreak", () => {
-  it("counts today's activity as a one-day streak", () => {
-    const streak = computeStreak([keyOffset(0)], now);
-    expect(streak.current).toBe(1);
-    expect(streak.best).toBe(1);
+describe("dates", () => {
+  it("starts the day at local midnight", () => {
+    const start = startOfDay(now);
+    expect(start.getHours()).toBe(0);
+    expect(start.getMinutes()).toBe(0);
+    expect(start.getDate()).toBe(30);
   });
 
-  it("keeps a streak alive when it last ran yesterday", () => {
-    const streak = computeStreak([-1, -2, -3].map(keyOffset), now);
-    expect(streak.current).toBe(3);
-    expect(streak.best).toBe(3);
+  it("formats recent timestamps relative to now", () => {
+    const base = now.getTime();
+    expect(formatRelativeTime(base - 10_000, base)).toBe("Just now");
+    expect(formatRelativeTime(base - 5 * 60_000, base)).toBe("5m ago");
+    expect(formatRelativeTime(base - 3 * 3_600_000, base)).toBe("3h ago");
   });
 
-  it("breaks the current streak after a missed day but remembers the best", () => {
-    const streak = computeStreak([-2, -3].map(keyOffset), now);
-    expect(streak.current).toBe(0);
-    expect(streak.best).toBe(2);
+  it("labels yesterday and older days", () => {
+    const base = now.getTime();
+    expect(formatRelativeTime(new Date(2026, 10, 29, 9, 0, 0).getTime(), base)).toBe("Yesterday");
+    expect(formatRelativeTime(new Date(2026, 10, 26, 9, 0, 0).getTime(), base)).toBe("4d ago");
   });
 
-  it("finds the longest run across gaps", () => {
-    const streak = computeStreak([-10, -9, -8, -2].map(keyOffset), now);
-    expect(streak.current).toBe(0);
-    expect(streak.best).toBe(3);
+  it("groups chats by recency and sorts each group newest first", () => {
+    const groups = groupChats(
+      [
+        chatAt("today-older", new Date(2026, 10, 30, 8, 0, 0).getTime()),
+        chatAt("today-newer", new Date(2026, 10, 30, 11, 0, 0).getTime()),
+        chatAt("yesterday", new Date(2026, 10, 29, 9, 0, 0).getTime()),
+        chatAt("week", new Date(2026, 10, 26, 9, 0, 0).getTime()),
+        chatAt("older", new Date(2026, 9, 1, 9, 0, 0).getTime()),
+      ],
+      now,
+    );
+
+    expect(groups.map((group) => group.label)).toEqual(["Today", "Yesterday", "Previous 7 days", "Older"]);
+    expect(groups[0].chats.map((chat) => chat.id)).toEqual(["today-newer", "today-older"]);
   });
 
-  it("ignores duplicate and malformed days", () => {
-    const streak = computeStreak([keyOffset(0), keyOffset(0), "not-a-day"], now);
-    expect(streak.current).toBe(1);
-    expect(streak.best).toBe(1);
-  });
-
-  it("marks this week Monday-first and highlights today", () => {
-    const streak = computeStreak([], now);
-    expect(streak.week).toHaveLength(7);
-    expect(streak.week[0].label).toBe("M");
-    expect(streak.week.find((day) => day.state === "today")?.key).toBe(dayKey(now));
+  it("omits empty groups", () => {
+    const groups = groupChats([chatAt("only", now.getTime())], now);
+    expect(groups).toHaveLength(1);
+    expect(groups[0].label).toBe("Today");
   });
 });
