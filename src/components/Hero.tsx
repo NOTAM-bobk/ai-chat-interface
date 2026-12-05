@@ -8,9 +8,9 @@ const PROVIDER_NOTE: Record<string, string> = {
 };
 
 const SUGGESTIONS = [
-  { icon: PencilIcon, label: "Write or edit", prompt: "Write " },
-  { icon: GlobeIcon, label: "Search the web", prompt: "Search the web for " },
-  { icon: PromptIcon, label: "Work through code", prompt: "Explain this code:\n\n" },
+  { icon: PencilIcon, label: "Draft or rewrite something", prompt: "Write " },
+  { icon: GlobeIcon, label: "Look up something recent", prompt: "Search the web for " },
+  { icon: PromptIcon, label: "Explain a piece of code", prompt: "Explain this code:\n\n" },
 ];
 
 /** Drops a starter into the composer and focuses it. */
@@ -36,13 +36,15 @@ export function Hero({ modelId, onOpenSettings }: HeroProps) {
     <section className="hero" aria-labelledby="hero-title">
       <div className="hero-head">
         <div className="hero-copy">
-          <h1 id="hero-title">What’s on the agenda today?</h1>
+          <h1 id="hero-title">Three models, one window.</h1>
           <p className="hero-sub">
-            Ask a question, attach a page of notes, or turn on web search. Nothing leaves this
-            browser unless you ask for the web.
+            Puter answers without a key, Groq runs on the server, and Gemini reads images with
+            your own. Chats stay in this browser.
           </p>
         </div>
       </div>
+
+      <div className="hero-rule" aria-hidden="true" />
 
       <ul className="suggestions">
         {SUGGESTIONS.map(({ icon: Icon, label, prompt }) => (
