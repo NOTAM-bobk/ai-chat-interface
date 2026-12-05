@@ -160,6 +160,12 @@
   display: none;
 }
 
+.side-empty {
+  padding: 12px 10px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
 .sidebar-actions {
   margin-top: 8px;
   padding-top: 8px;
@@ -333,6 +339,81 @@
   color: #ffffff;
 }
 
+/* The renderer keeps its dark-theme inks; light mode needs its own. */
+[data-theme="light"] .rich strong {
+  color: #0d0d0d;
+}
+
+[data-theme="light"] .rich em {
+  color: #1a1a1a;
+}
+
+[data-theme="light"] .rich del {
+  color: #7d7d7d;
+}
+
+[data-theme="light"] .md-link {
+  color: #0b57d0;
+  text-decoration-color: rgba(11, 87, 208, 0.35);
+}
+
+[data-theme="light"] .md-mark {
+  background: #fde68a;
+  color: #3a2c00;
+}
+
+[data-theme="light"] .md-inline {
+  border-color: #e5e5e5;
+  background: #f2f2f2;
+  color: #1a1a1a;
+}
+
+/* ---------- reply skeleton ---------------------------------------------- */
+
+.msg--assistant .typing {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  padding: 3px 0 5px;
+}
+
+.msg--assistant .typing i {
+  width: 100%;
+  height: 11px;
+  border-radius: 6px;
+  opacity: 1;
+  background: linear-gradient(90deg, rgba(0, 0, 0, 0.06) 25%, rgba(0, 0, 0, 0.11) 37%, rgba(0, 0, 0, 0.06) 63%);
+  background-size: 400% 100%;
+  animation: shimmer 1.5s ease infinite;
+}
+
+.msg--assistant .typing i:nth-child(1) {
+  width: 58%;
+}
+
+.msg--assistant .typing i:nth-child(2) {
+  width: 88%;
+}
+
+.msg--assistant .typing i:nth-child(3) {
+  width: 42%;
+}
+
+[data-theme="dark"] .msg--assistant .typing i {
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.07) 25%, rgba(255, 255, 255, 0.13) 37%, rgba(255, 255, 255, 0.07) 63%);
+  background-size: 400% 100%;
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+
 /* ---------- composer ----------------------------------------------------- */
 
 .composer-tail {
@@ -407,7 +488,7 @@
   background: #f4f4f4;
 }
 
-.composer-bar .picker--add.is-active .picker-btn {
+.composer-bar .picker--tools.is-active .picker-btn {
   background: var(--surface-2);
   box-shadow: inset 0 0 0 1px var(--line-2);
 }
@@ -444,7 +525,7 @@
 
 .picker-panel {
   width: min(300px, calc(100vw - 28px));
-  max-height: min(420px, 62vh);
+  max-height: min(440px, 64vh);
 }
 
 /* The add and model menus sit at the left edge, so they open rightwards. */
@@ -460,8 +541,18 @@
   background: var(--line);
 }
 
-.picker--add .picker-title {
+.picker--add .picker-title,
+.picker--tools .picker-title {
   display: none;
+}
+
+.picker-label {
+  margin: 8px 0 2px;
+  padding: 4px 10px;
+  color: var(--muted);
+  font-size: 11.5px;
+  letter-spacing: 0.02em;
+  text-transform: none;
 }
 
 .add-menu {
@@ -471,6 +562,10 @@
 .add-menu .picker-item-name {
   font-size: 14px;
   font-weight: 400;
+}
+
+.add-menu .picker-item {
+  padding: 9px 10px;
 }
 
 .add-menu .picker-check {
@@ -562,6 +657,34 @@
     background: var(--surface);
   }
 
+  /* The thread title and its actions ride in the top bar, beside the menu. */
+  .chat-head {
+    position: fixed;
+    top: 4px;
+    left: 52px;
+    right: 8px;
+    z-index: 9;
+    min-height: 44px;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--bg);
+  }
+
+  .chat-head-text h1 {
+    font-size: 15px;
+    font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .chat-head-actions {
+    margin-left: auto;
+    flex: none;
+  }
+
   .hero {
     padding: clamp(48px, 12vh, 104px) 20px 20px;
   }
@@ -588,7 +711,13 @@
     padding: 14px 18px 2px;
   }
 
-  .composer-bar .picker--personality {
-    display: none;
+  /* The tools menu sits mid-bar, so centre it rather than let it clip. */
+  .picker--tools .picker-panel {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    bottom: 96px;
+    width: auto;
+    max-width: none;
   }
 }
