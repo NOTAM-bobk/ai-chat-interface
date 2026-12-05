@@ -1,7 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Chat } from "../types";
 import { formatRelativeTime, groupChats } from "../lib/dates";
-import { CloseIcon, GearIcon, Mascot, PencilIcon, PlusIcon, SearchIcon, TrashIcon } from "./icons";
+import {
+  CloseIcon,
+  DownloadIcon,
+  GearIcon,
+  MoreIcon,
+  PencilIcon,
+  PlusIcon,
+  SearchIcon,
+  TrashIcon,
+} from "./icons";
+import { NetworkMenu } from "./NetworkMenu";
 
 interface SidebarProps {
   chats: Chat[];
@@ -12,9 +22,18 @@ interface SidebarProps {
   onNew: () => void;
   onDelete: (id: string) => void;
   onRename: (id: string, title: string) => void;
+  onExport: (id: string) => void;
   onOpenSettings: () => void;
   onClose: () => void;
 }
+
+interface MenuState {
+  id: string;
+  x: number;
+  y: number;
+}
+
+const MENU_WIDTH = 184;
 
 export function Sidebar({
   chats,
@@ -25,15 +44,18 @@ export function Sidebar({
   onNew,
   onDelete,
   onRename,
+  onExport,
   onOpenSettings,
   onClose,
 }: SidebarProps) {
   const [query, setQuery] = useState("");
   const [renaming, setRenaming] = useState<{ id: string; value: string } | null>(null);
+  const [menu, setMenu] = useState<MenuState | null>(null);
   const cancelledRef = useRef(false);
   const asideRef = useRef<HTMLElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
 
   const hidden = isMobile && !open;
 
@@ -49,9 +71,36 @@ export function Sidebar({
     return groupChats(filtered);
   }, [chats, query]);
 
+  const menuChat = menu ? chats.find((chat) => chat.id === menu.id) ?? null : null;
+
   useEffect(() => {
     if (isMobile && open) closeRef.current?.focus();
   }, [isMobile, open]);
+
+  useEffect(() => {
+    if (!menu) return;
+
+    function onPointerDown(event: PointerEvent) {
+      if (!menuRef.current?.contains(event.target as Node)) setMenu(null);
+    }
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") setMenu(null);
+    }
+    function close() {
+      setMenu(null);
+    }
+
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    window.addEventListener("resize", close);
+    window.addEventListener("scroll", close, true);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("resize", close);
+      window.removeEventListener("scroll", close, true);
+    };
+  }, [menu]);
 
   useEffect(() => {
     if (!isMobile || !open) return;
@@ -100,6 +149,17 @@ export function Sidebar({
     setRenaming(null);
   }
 
+  function openMenu(chat: Chat, element: HTMLButtonElement) {
+    if (menu?.id === chat.id) {
+      setMenu(null);
+      return;
+    }
+    const rect = element.getBoundingClientRect();
+    const x = Math.min(Math.max(8, rect.right - MENU_WIDTH), window.innerWidth - MENU_WIDTH - 8);
+    const y = Math.min(rect.bottom + 6, window.innerHeight - 148);
+    setMenu({ id: chat.id, x, y });
+  }
+
   return (
     <aside
       ref={asideRef}
@@ -111,12 +171,7 @@ export function Sidebar({
     >
       <div className="sidebar-inner">
         <div className="sidebar-head">
-          <div className="brand">
-            <span className="brand-mark" aria-hidden="true">
-              <Mascot />
-            </span>
-            <span className="brand-name">Aurora</span>
-          </div>
+          <NetworkMenu />
           <button
             ref={closeRef}
             type="button"
@@ -202,22 +257,13 @@ export function Sidebar({
                         <div className="chat-actions">
                           <button
                             type="button"
-                            className="icon-btn tiny"
-                            aria-label={`Rename ${chat.title}`}
-                            onClick={() => startRename(chat)}
+                            className="icon-btn tiny chat-more"
+                            aria-label={`Options for ${chat.title}`}
+                            aria-haspopup="menu"
+                            aria-expanded={menu?.id === chat.id}
+                            onClick={(event) => openMenu(chat, event.currentTarget)}
                           >
-                            <PencilIcon />
-                          </button>
-                          <button
-                            type="button"
-                            className="icon-btn tiny danger"
-                            aria-label={`Delete ${chat.title}`}
-                            onClick={() => {
-                              onDelete(chat.id);
-                              window.setTimeout(() => searchRef.current?.focus(), 0);
-                            }}
-                          >
-                            <TrashIcon />
+                            <MoreIcon />
                           </button>
                         </div>
                       </>
@@ -236,16 +282,54 @@ export function Sidebar({
           </button>
         </div>
 
-        <div className="sidebar-foot">
-          <p>
-            <span className="dot" aria-hidden="true" />
-            Saved in this browser
-          </p>
-          <p className="shortcut-hint">
-            <kbd>⌘K</kbd> focus composer · <kbd>⌘⇧O</kbd> new chat
-          </p>
-        </div>
       </div>
+
+      {menu && menuChat ? (
+        <div
+          ref={menuRef}
+          className="chat-menu"
+          role="menu"
+          aria-label={`Options for ${menuChat.title}`}
+          style={{ left: menu.x, top: menu.y }}
+        >
+          <button
+            type="button"
+            role="menuitem"
+            className="chat-menu-item"
+            onClick={() => {
+              setMenu(null);
+              startRename(menuChat);
+            }}
+          >
+            <PencilIcon />
+            Rename
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            className="chat-menu-item"
+            onClick={() => {
+              setMenu(null);
+              onExport(menuChat.id);
+            }}
+          >
+            <DownloadIcon />
+            Export
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            className="chat-menu-item is-danger"
+            onClick={() => {
+              setMenu(null);
+              onDelete(menuChat.id);
+            }}
+          >
+            <TrashIcon />
+            Delete
+          </button>
+        </div>
+      ) : null}
     </aside>
   );
 }

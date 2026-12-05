@@ -1,18 +1,68 @@
-import type { Chat, Message, PersistedState, Prefs } from "../types";
-import { MODES, PROVIDERS } from "../types";
+import type { Attachment, Chat, Message, PersistedState, Prefs, Settings, SourceRef } from "../types";
+import {
+  ACCENTS,
+  DEFAULT_PREFS,
+  DEFAULT_SETTINGS,
+  MODELS,
+  PERSONALITIES,
+  WIDTHS,
+  defaultModelForProvider,
+  providerForModel,
+} from "../types";
 import { uid } from "./utils";
 
-export const STORAGE_KEY = "aurora-chat:v4";
-export const LEGACY_STORAGE_KEYS = ["aurora-chat:v3", "aurora-chat:v2"] as const;
-
-const DEFAULT_PREFS: Prefs = { mode: "Build", provider: "puter" };
+export const STORAGE_KEY = "aurora-chat:v3";
+export const LEGACY_STORAGE_KEY = "aurora-chat:v2";
 
 function defaultState(): PersistedState {
-  return { version: 4, chats: [], activeId: null, prefs: { ...DEFAULT_PREFS } };
+  return {
+    version: 3,
+    chats: [],
+    activity: [],
+    activeId: null,
+    prefs: { ...DEFAULT_PREFS },
+    settings: { ...DEFAULT_SETTINGS },
+  };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
+}
+
+function sanitizeAttachments(value: unknown): Attachment[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+
+  const attachments: Attachment[] = [];
+  for (const item of value) {
+    if (!isRecord(item) || typeof item.name !== "string" || !item.name.trim()) continue;
+    const kind = item.kind === "image" ? "image" : item.kind === "text" ? "text" : null;
+    if (!kind) continue;
+
+    attachments.push({
+      id: typeof item.id === "string" && item.id ? item.id : uid("att"),
+      name: item.name.slice(0, 120),
+      kind,
+      mime: typeof item.mime === "string" ? item.mime.slice(0, 90) : "application/octet-stream",
+      size: typeof item.size === "number" && Number.isFinite(item.size) ? item.size : 0,
+    });
+  }
+
+  return attachments.length > 0 ? attachments.slice(0, 4) : undefined;
+}
+
+function sanitizeSources(value: unknown): SourceRef[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+
+  const sources: SourceRef[] = [];
+  for (const item of value) {
+    if (!isRecord(item)) continue;
+    if (typeof item.title !== "string" || typeof item.url !== "string") continue;
+    if (!/^https?:\/\//i.test(item.url)) continue;
+
+    sources.push({ title: item.title.slice(0, 140) || item.url, url: item.url.slice(0, 900) });
+  }
+
+  return sources.length > 0 ? sources.slice(0, 6) : undefined;
 }
 
 function sanitizeMessages(value: unknown): Message[] {
@@ -35,6 +85,8 @@ function sanitizeMessages(value: unknown): Message[] {
       createdAt: typeof item.createdAt === "number" ? item.createdAt : Date.now(),
       stopped: item.stopped === true || wasPending ? true : undefined,
       error,
+      attachments: sanitizeAttachments(item.attachments),
+      sources: sanitizeSources(item.sources),
     });
   }
   return messages;
@@ -59,13 +111,47 @@ function sanitizeChats(value: unknown): Chat[] {
   return chats.sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 300);
 }
 
+function sanitizeActivity(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const valid = value.filter((item): item is string => typeof item === "string" && /^\d{4}-\d{2}-\d{2}$/.test(item));
+  return Array.from(new Set(valid)).sort();
+}
+
 function sanitizePrefs(value: unknown): Prefs {
   if (!isRecord(value)) return { ...DEFAULT_PREFS };
+
+  let model = DEFAULT_PREFS.model;
+  if (typeof value.model === "string" && MODELS.some((option) => option.id === value.model)) {
+    model = value.model;
+  } else if (typeof value.provider === "string") {
+    model = defaultModelForProvider(value.provider as Prefs["provider"]);
+  }
+
   return {
-    mode: MODES.includes(value.mode as Prefs["mode"]) ? (value.mode as Prefs["mode"]) : DEFAULT_PREFS.mode,
-    provider: PROVIDERS.some((option) => option.id === value.provider)
-      ? (value.provider as Prefs["provider"])
-      : DEFAULT_PREFS.provider,
+    provider: providerForModel(model),
+    model,
+    personality: PERSONALITIES.some((option) => option.id === value.personality)
+      ? (value.personality as Prefs["personality"])
+      : DEFAULT_PREFS.personality,
+    webSearch: value.webSearch === true,
+  };
+}
+
+function sanitizeSettings(value: unknown): Settings {
+  if (!isRecord(value)) return { ...DEFAULT_SETTINGS };
+  return {
+    theme: value.theme === "light" ? "light" : "dark",
+    accent: ACCENTS.some((accent) => accent.id === value.accent)
+      ? (value.accent as Settings["accent"])
+      : DEFAULT_SETTINGS.accent,
+    width: WIDTHS.some((width) => width.id === value.width)
+      ? (value.width as Settings["width"])
+      : DEFAULT_SETTINGS.width,
+    reduceMotion: value.reduceMotion === true,
+    systemPrompt: typeof value.systemPrompt === "string" ? value.systemPrompt.slice(0, 4000) : "",
+    geminiKey: typeof value.geminiKey === "string" ? value.geminiKey.trim().slice(0, 300) : "",
+    notifyReplies: value.notifyReplies !== false,
+    computerAccess: value.computerAccess === true,
   };
 }
 
@@ -81,19 +167,9 @@ function readJson(key: string): unknown {
 export function loadState(): PersistedState {
   if (typeof window === "undefined") return defaultState();
 
-  const stored = readJson(STORAGE_KEY);
-  const current = isRecord(stored) ? stored : null;
-
-  let source = current;
-  if (!source) {
-    for (const key of LEGACY_STORAGE_KEYS) {
-      const legacy = readJson(key);
-      if (isRecord(legacy)) {
-        source = legacy;
-        break;
-      }
-    }
-  }
+  const current = readJson(STORAGE_KEY);
+  const legacy = current === null ? readJson(LEGACY_STORAGE_KEY) : null;
+  const source = isRecord(current) ? current : isRecord(legacy) ? legacy : null;
   if (!source) return defaultState();
 
   const chats = sanitizeChats(source.chats);
@@ -103,19 +179,19 @@ export function loadState(): PersistedState {
       : null;
 
   const state: PersistedState = {
-    version: 4,
+    version: 3,
     chats,
+    activity: sanitizeActivity(source.activity),
     activeId,
     prefs: sanitizePrefs(source.prefs),
+    settings: sanitizeSettings(source.settings),
   };
 
-  if (!current) {
-    for (const key of LEGACY_STORAGE_KEYS) {
-      try {
-        window.localStorage.removeItem(key);
-      } catch {
-        /* nothing to clean up */
-      }
+  if (!isRecord(current)) {
+    try {
+      window.localStorage.removeItem(LEGACY_STORAGE_KEY);
+    } catch {
+      /* nothing to clean up */
     }
     saveState(state);
   }
@@ -123,23 +199,46 @@ export function loadState(): PersistedState {
   return state;
 }
 
-export function saveState(state: PersistedState): void {
-  if (typeof window === "undefined") return;
+export function parseState(raw: string): PersistedState | null {
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-  } catch (error) {
-    console.warn("Could not save chats to local storage", error);
+    const parsed: unknown = JSON.parse(raw);
+    if (!isRecord(parsed) || !Array.isArray(parsed.chats)) return null;
+    const chats = sanitizeChats(parsed.chats);
+    if (chats.length === 0) return null;
+    const activeId =
+      typeof parsed.activeId === "string" && chats.some((chat) => chat.id === parsed.activeId)
+        ? parsed.activeId
+        : null;
+
+    return {
+      version: 3,
+      chats,
+      activity: sanitizeActivity(parsed.activity),
+      activeId,
+      prefs: sanitizePrefs(parsed.prefs),
+      settings: sanitizeSettings(parsed.settings),
+    };
+  } catch {
+    return null;
   }
 }
 
-export function storageAvailable(): boolean {
+export function saveState(state: PersistedState): void {
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch {
+    /* storage full or blocked */
+  }
+}
+
+export const storageAvailable = (() => {
   if (typeof window === "undefined") return false;
   try {
-    const probe = `${STORAGE_KEY}:probe`;
-    window.localStorage.setItem(probe, "1");
-    window.localStorage.removeItem(probe);
+    const key = "aurora-chat:probe";
+    window.localStorage.setItem(key, "1");
+    window.localStorage.removeItem(key);
     return true;
   } catch {
     return false;
   }
-}
+})();
