@@ -8,18 +8,13 @@ import {
   type RefObject,
 } from "react";
 import type { Attachment, Personality } from "../types";
-import {
-  MODELS,
-  PERSONALITIES,
-  modelById,
-  personalityById,
-} from "../types";
+import { MODELS, PERSONALITIES, modelById } from "../types";
 import { MAX_ATTACHMENTS, formatBytes, readAttachment } from "../lib/attachments";
 import {
   ArrowUpIcon,
   MicIcon,
+  MoreIcon,
   PlusIcon,
-  PromptIcon,
   StopIcon,
   XIcon,
 } from "./icons";
@@ -112,7 +107,6 @@ export function Composer({
   const dragDepthRef = useRef(0);
 
   const model = modelById(modelId);
-  const voice = personalityById(personality);
 
   useEffect(() => {
     const element = textareaRef.current;
@@ -335,7 +329,7 @@ export function Composer({
           <Popover
             label="Add"
             title="Add"
-            className={`picker--add${toolsOn ? " is-active" : ""}`}
+            className="picker--add"
             icon={<PlusIcon />}
           >
             {(close) => (
@@ -355,17 +349,6 @@ export function Composer({
                     close();
                     filesInputRef.current?.click();
                   }}
-                />
-                <div className="picker-sep" role="presentation" />
-                <MenuItem
-                  selected={webSearch}
-                  title="Web search"
-                  onClick={() => onWebSearchChange(!webSearch)}
-                />
-                <MenuItem
-                  selected={computerAccess}
-                  title="Sandbox"
-                  onClick={() => onComputerAccessChange(!computerAccess)}
                 />
               </div>
             )}
@@ -409,19 +392,30 @@ export function Composer({
           </Popover>
 
           <Popover
-            label={voice.name}
-            title="Personality"
-            className="picker--personality"
-            icon={<PromptIcon />}
+            label="Tools"
+            title="Tools"
+            className={`picker--tools${toolsOn ? " is-active" : ""}`}
+            icon={<MoreIcon />}
           >
             {(close) => (
-              <div className="picker-list">
+              <div className="picker-list add-menu">
+                <MenuItem
+                  selected={webSearch}
+                  title="Web search"
+                  onClick={() => onWebSearchChange(!webSearch)}
+                />
+                <MenuItem
+                  selected={computerAccess}
+                  title="Sandbox"
+                  onClick={() => onComputerAccessChange(!computerAccess)}
+                />
+                <div className="picker-sep" role="presentation" />
+                <p className="picker-label">Personality</p>
                 {PERSONALITIES.map((option) => (
                   <MenuItem
                     key={option.id}
                     selected={option.id === personality}
                     title={option.name}
-                    description={option.summary}
                     onClick={() => {
                       onPersonalityChange(option.id);
                       close();
