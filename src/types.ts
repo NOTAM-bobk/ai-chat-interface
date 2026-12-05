@@ -64,7 +64,8 @@ export const MODELS: ModelOption[] = [
     name: "Puter Auto",
     provider: "puter",
     apiName: "gpt-5.4-nano",
-    detail: "No key needed · sign in once",
+    detail: "No key needed · sign in once, reads images",
+    vision: true,
   },
   {
     id: "groq:openai/gpt-oss-120b",

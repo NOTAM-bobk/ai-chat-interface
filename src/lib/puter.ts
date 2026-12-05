@@ -3,9 +3,13 @@ export interface PuterUser {
   email?: string | null;
 }
 
+export type PuterContentPart =
+  | { type: "text"; text: string }
+  | { type: "image_url"; image_url: { url: string } };
+
 export interface PuterMessage {
   role: "system" | "user" | "assistant";
-  content: string;
+  content: string | PuterContentPart[];
 }
 
 interface PuterSdk {
@@ -28,6 +32,41 @@ declare global {
 
 const SDK_URL = "https://js.puter.com/v2/";
 let sdkPromise: Promise<PuterSdk> | null = null;
+
+/** A sign-in window the browser blocked never settles, so cap the wait. */
+const SIGN_IN_TIMEOUT_MS = 90_000;
+/** Puter opens the sign-in window from inside chat(); this covers that too. */
+const FIRST_RESPONSE_TIMEOUT_MS = 60_000;
+
+const SIGN_IN_HELP =
+  "Puter is waiting for a sign-in that never finished. Open Settings → AI provider, choose Sign in to Puter, then send again.";
+const SLOW_HELP =
+  "Puter didn’t start replying. Open Settings → AI provider and sign in to Puter, then try again.";
+
+/** An error we wrote ourselves, passed through instead of being reworded. */
+export class PuterError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "PuterError";
+  }
+}
+
+/** Rejects with a readable error if the work doesn’t settle in time. */
+export function withTimeout<T>(work: Promise<T>, ms: number, failure: () => Error): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(failure()), ms);
+    work.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error: unknown) => {
+        clearTimeout(timer);
+        reject(error);
+      },
+    );
+  });
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
@@ -107,6 +146,8 @@ function isAsyncIterable(value: unknown): value is AsyncIterable<unknown> {
 }
 
 function puterError(error: unknown): Error {
+  if (error instanceof PuterError) return error;
+
   const message =
     error instanceof Error
       ? error.message
@@ -138,9 +179,32 @@ export async function streamPuterChat({ messages, signal, onDelta, model }: Pute
   const puter = await loadPuter();
   if (signal.aborted) return "";
 
+  // chat() opens the sign-in window itself; when the browser blocks it the call
+  // never settles and the reply spinner runs forever. Ask explicitly first.
+  const signedIn = (() => {
+    try {
+      return puter.auth.isSignedIn() !== false;
+    } catch {
+      return true;
+    }
+  })();
+
+  if (!signedIn) {
+    try {
+      await withTimeout(Promise.resolve(puter.auth.signIn()), SIGN_IN_TIMEOUT_MS, () => new PuterError(SIGN_IN_HELP));
+    } catch (error) {
+      throw puterError(error);
+    }
+    if (signal.aborted) return "";
+  }
+
   let response: unknown;
   try {
-    response = await puter.ai.chat(messages, model ? { stream: true, model } : { stream: true });
+    response = await withTimeout(
+      Promise.resolve(puter.ai.chat(messages, model ? { stream: true, model } : { stream: true })),
+      FIRST_RESPONSE_TIMEOUT_MS,
+      () => new PuterError(SLOW_HELP),
+    );
   } catch (error) {
     throw puterError(error);
   }

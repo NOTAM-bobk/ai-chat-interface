@@ -10,9 +10,18 @@ function isResult(value: unknown): value is SearchResult {
   return typeof item.title === "string" && typeof item.url === "string" && typeof item.snippet === "string";
 }
 
+/** Thrown when the deployment has no search route at all. */
+export class SearchUnavailableError extends Error {
+  constructor(message = "Web search isn’t available on this deployment.") {
+    super(message);
+    this.name = "SearchUnavailableError";
+  }
+}
+
 /**
- * Asks the Worker for fresh web results. Failures are non-fatal: the chat
- * carries on without sources rather than blocking the reply.
+ * Asks the Worker for fresh web results. A failed search never blocks the reply,
+ * but it is reported to the caller so the toggle can’t promise grounding it
+ * did not deliver.
  */
 export async function searchWeb(query: string, signal: AbortSignal): Promise<SearchResult[]> {
   const trimmed = query.replace(/\s+/g, " ").trim().slice(0, 400);
@@ -31,14 +40,25 @@ export async function searchWeb(query: string, signal: AbortSignal): Promise<Sea
     throw error instanceof Error ? error : new Error("Couldn’t reach web search.");
   }
 
-  if (!response.ok) return [];
+  if (response.status === 404 || response.status === 405) {
+    throw new SearchUnavailableError("Web search isn’t available here: the /api/search route is missing.");
+  }
+  if (!response.ok) {
+    throw new SearchUnavailableError(`Web search couldn’t be reached (HTTP ${response.status}).`);
+  }
+
+  const contentType = response.headers.get("content-type") ?? "";
+  if (!contentType.includes("application/json")) {
+    // A static host answers unknown paths with the HTML shell.
+    throw new SearchUnavailableError("Web search isn’t available here: the /api/search route is missing.");
+  }
 
   try {
     const payload = (await response.json()) as { results?: unknown };
     if (!Array.isArray(payload.results)) return [];
     return payload.results.filter(isResult).slice(0, 6);
   } catch {
-    return [];
+    throw new SearchUnavailableError("Web search returned something unexpected.");
   }
 }
 
