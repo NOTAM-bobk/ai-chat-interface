@@ -27,16 +27,18 @@ const FLUSH_MS = 48;
 
 /** A short, readable name derived from the first thing the user asked. */
 function autoTitle(text: string): string {
-  let clean = text.replace(/\s+/g, " ").trim();
+  const original = text.replace(/\s+/g, " ").trim();
+  let clean = original;
   clean = clean.replace(/^(hey|hi|hello)[,!\s]+/i, "");
   clean = clean.replace(
     /^(can you|could you|would you|please|pls|i need you to|i want you to|help me|i need to|i want to|tell me|explain to me)\s+/i,
     "",
   );
   clean = clean.replace(/[?.!,:;]+$/, "");
+  if (!clean.trim()) clean = original;
   const clause = clean.split(/[.!?;\n]/)[0] ?? clean;
   const words = clause.split(" ").filter(Boolean).slice(0, 6).join(" ");
-  const title = (words || clean).slice(0, 60);
+  const title = (words || clean).slice(0, 60) || original.slice(0, 60);
   return title.charAt(0).toUpperCase() + title.slice(1);
 }
 
@@ -53,7 +55,6 @@ function retitle(current: string, question: string): string {
   const looksGenerated =
     !currentLower ||
     askedLower.startsWith(currentLower) ||
-    currentLower.startsWith(askedLower.slice(0, 24)) ||
     current.endsWith("…") ||
     current.length > 48;
 
