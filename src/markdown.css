@@ -1,0 +1,202 @@
+/* Rich reply formatting. Imported by RichText.tsx; every rule is scoped under
+   .rich so it layers over the older single-level .md-* rules in styles.css. */
+
+.rich {
+  min-width: 0;
+}
+
+.rich > :first-child {
+  margin-top: 0;
+}
+
+.rich > :last-child {
+  margin-bottom: 0;
+}
+
+.rich .md-paragraph {
+  margin: 0 0 13px;
+  line-height: 1.7;
+}
+
+.rich .md-heading {
+  margin: 22px 0 9px;
+  font-size: 15.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: -0.015em;
+  color: #f5f5f7;
+}
+
+.rich .md-heading:first-child {
+  margin-top: 0;
+}
+
+.rich .md-sub {
+  font-size: 14.5px;
+}
+
+.rich .md-minor {
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: #9c9ca5;
+}
+
+.rich .md-list {
+  margin: 0 0 13px;
+  padding-left: 21px;
+}
+
+.rich .md-list li {
+  margin: 5px 0;
+  padding-left: 2px;
+}
+
+.rich .md-list li::marker {
+  color: #7c7c85;
+}
+
+.rich .md-quote {
+  margin: 0 0 13px;
+  padding: 2px 0 2px 13px;
+  border-left: 2px solid rgba(255, 255, 255, 0.16);
+  color: #b6b6bf;
+  white-space: pre-line;
+}
+
+.rich .md-rule {
+  height: 1px;
+  margin: 20px 0;
+  border: 0;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.rich strong {
+  color: #f7f7f9;
+  font-weight: 600;
+}
+
+.rich em {
+  color: #ececef;
+}
+
+.rich del {
+  color: #8f8f98;
+}
+
+.rich .md-mark {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: rgba(240, 214, 138, 0.16);
+  color: #f5e2b4;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+.rich .md-link {
+  color: #f0ece4;
+  text-decoration: underline;
+  text-decoration-color: rgba(240, 236, 228, 0.32);
+  text-underline-offset: 3px;
+}
+
+.rich .md-link:hover {
+  text-decoration-color: rgba(240, 236, 228, 0.7);
+}
+
+.rich .md-inline {
+  padding: 1px 5px;
+  border-radius: 5px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  background: rgba(255, 255, 255, 0.07);
+  font-family: var(--mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+  font-size: 12.5px;
+  color: #e6e2da;
+}
+
+.rich .md-block {
+  max-width: 100%;
+  margin: 0 0 14px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 11px;
+  background: #0a0a0c;
+  overflow: hidden;
+}
+
+.rich .md-block-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  height: 30px;
+  padding: 0 8px 0 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.rich .md-lang {
+  font-family: var(--mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #83838c;
+}
+
+.rich .md-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 7px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  font-size: 11px;
+  color: #8c8c95;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.rich .md-copy:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: #e8e8ec;
+}
+
+.rich .md-copy svg {
+  width: 12px;
+  height: 12px;
+}
+
+.rich .md-code {
+  margin: 0;
+  padding: 12px 14px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  overflow-x: auto;
+}
+
+.rich .md-code code {
+  display: block;
+  font-family: var(--mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: #cfcac1;
+  white-space: pre;
+}
+
+.rich .caret {
+  display: inline-block;
+  width: 7px;
+  height: 15px;
+  margin-left: 2px;
+  vertical-align: -2px;
+  background: var(--accent, #f4f1ec);
+  opacity: 0.85;
+  animation: caretBlink 1s steps(1) infinite;
+}
+
+@keyframes caretBlink {
+  50% {
+    opacity: 0;
+  }
+}
