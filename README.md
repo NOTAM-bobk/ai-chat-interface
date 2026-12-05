@@ -18,12 +18,11 @@ Chats, daily activity and preferences are saved in the browser. There is no acco
 - **Computer access** — Aurora can run short JavaScript in a sandboxed worker thread to do maths, reshape data or build files. Off by default; rate limited (see below).
 - **Personalities** — Balanced, Concise, Creative, Tutor, Engineer and Coach change Aurora's voice and depth, layered on top of the mode.
 - **Web search** — turn on the globe and Aurora looks the question up before answering, then cites its sources under the reply.
-- **Attachments** — drag, paste or pick images and text/code files. Documents are folded into the prompt; images go to vision models (Gemini or Llama 4 Maverick).
+- **Attachments** — drag, paste or pick images and text/code files. Documents are folded into the prompt; images go to the vision models (Puter Auto, Gemini or Llama 4 Maverick).
 - **Saved chats** — sidebar history grouped by day, search, inline rename, delete with undo, Markdown export.
 - **Real streaming** — token-by-token replies with stop mid-answer, retry/regenerate, copy, and clear rate-limit or sign-in errors.
 - **PWA** — installable with offline app shell, custom icon and theme colour.
-- **Real streak** — the flame counts consecutive days on which you actually sent a message.
-- `⌘K` (focus composer), `⌘⇧O` (new chat).
+- `⌘K` (focus composer), `⌘⇧O` (new chat), `Esc` (close the history drawer, then stop a reply).
 
 ## Web search API
 
