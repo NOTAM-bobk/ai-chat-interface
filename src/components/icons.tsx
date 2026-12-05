@@ -25,17 +25,6 @@ export function Mascot({ className }: IconProps) {
   );
 }
 
-export function FlameIcon({ className }: IconProps) {
-  return (
-    <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
-      <path
-        d="M12 2c.6 3.1 2.6 4.2 4 5.9A7.2 7.2 0 0 1 17.8 14a5.8 5.8 0 0 1-11.6 0c0-2 .8-3.6 1.9-5.2.5 1 1 1.6 1.7 2 .6-3.2 1.4-6.4 2.2-8.8Z"
-        fill="currentColor"
-      />
-    </svg>
-  );
-}
-
 export function PlusIcon({ className }: IconProps) {
   return (
     <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
@@ -210,153 +199,6 @@ export function GearIcon({ className }: IconProps) {
   );
 }
 
-export function ShareIcon({ className }: IconProps) {
-  return (
-    <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
-      <path d="M12 15V4M8 7.5 12 3.5l4 4" {...stroke} />
-      <path d="M5 13v6.5h14V13" {...stroke} />
-    </svg>
-  );
-}
-
-export function SunIcon({ className }: IconProps) {
-  return (
-    <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
-      <circle cx="12" cy="12" r="4" {...stroke} />
-      <path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.2 5.2l1.4 1.4M17.4 17.4l1.4 1.4M18.8 5.2l-1.4 1.4M6.6 17.4l-1.4 1.4" {...stroke} />
-    </svg>
-  );
-}
-
-export function MoonIcon({ className }: IconProps) {
-  return (
-    <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
-      <path d="M20 14.5A8.2 8.2 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5Z" {...stroke} />
-    </svg>
-  );
-}
-
-export function GridIcon({ className }: IconProps) {
-  return (
-    <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
-      <rect x="4" y="4" width="6.5" height="6.5" rx="2" {...stroke} />
-      <rect x="13.5" y="4" width="6.5" height="6.5" rx="2" {...stroke} />
-      <rect x="4" y="13.5" width="6.5" height="6.5" rx="2" {...stroke} />
-      <rect x="13.5" y="13.5" width="6.5" height="6.5" rx="2" {...stroke} />
-    </svg>
-  );
-}
-
-export function PaletteIcon({ className }: IconProps) {
-  return (
-    <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
-      <path
-        d="M12 3.5a8.5 8.5 0 0 0 0 17c1.6 0 2.2-1.1 1.6-2.2-.6-1.2.2-2.5 1.7-2.5h1.8c2 0 3.4-1.5 3.4-3.4 0-4.9-3.8-8.9-8.5-8.9Z"
-        {...stroke}
-      />
-      <circle cx="8.4" cy="10" r="1" fill="currentColor" />
-      <circle cx="11" cy="7.2" r="1" fill="currentColor" />
-      <circle cx="15" cy="8" r="1" fill="currentColor" />
-    </svg>
-  );
-}
-
-export function PromptIcon({ className }: IconProps) {
-  return (
-    <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
-      <path d="M4 6h16M4 12h11M4 18h7" {...stroke} />
-    </svg>
-  );
-}
-
-export function KeyIcon({ className }: IconProps) {
-  return (
-    <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
-      <circle cx="8" cy="12" r="3.6" {...stroke} />
-      <path d="M11.6 12H20M17 12v3M14 12v2.2" {...stroke} />
-    </svg>
-  );
-}
-
-export function BellIcon({ className }: IconProps) {
-  return (
-    <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
-      <path d="M6.5 10a5.5 5.5 0 0 1 11 0c0 3.2.8 4.6 1.5 5.4H5c.7-.8 1.5-2.2 1.5-5.4Z" {...stroke} />
-      <path d="M10 18.5a2.2 2.2 0 0 0 4 0" {...stroke} />
-    </svg>
-  );
-}
-
-export function DatabaseIcon({ className }: IconProps) {
-  return (
-    <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
-      <ellipse cx="12" cy="6.5" rx="7" ry="2.8" {...stroke} />
-      <path d="M5 6.5v11c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8v-11M5 12c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8" {...stroke} />
-    </svg>
-  );
-}
-
-export function ExternalIcon({ className }: IconProps) {
-  return (
-    <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
-      <path d="M14 4h6v6M20 4l-8 8" {...stroke} />
-      <path d="M18 14.5V19a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 19V7.5A1.5 1.5 0 0 1 5 6h4.5" {...stroke} />
-    </svg>
-  );
-}
-
-export function EyeIcon({ className }: IconProps) {
-  return (
-    <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
-      <path d="M2.5 12S6 5.8 12 5.8 21.5 12 21.5 12 18 18.2 12 18.2 2.5 12 2.5 12Z" {...stroke} />
-      <circle cx="12" cy="12" r="2.8" {...stroke} />
-    </svg>
-  );
-}
-
-export function EyeOffIcon({ className }: IconProps) {
-  return (
-    <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
-      <path d="M4 4l16 16M9.6 5.9A9.4 9.4 0 0 1 12 5.8c6 0 9.5 6.2 9.5 6.2a17 17 0 0 1-2.4 3.2M6.4 7.8A17 17 0 0 0 2.5 12S6 18.2 12 18.2c1 0 1.9-.2 2.8-.5" {...stroke} />
-    </svg>
-  );
-}
-
-export function FilmIcon({ className }: IconProps) {
-  return (
-    <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
-      <rect x="3.5" y="5" width="17" height="14" rx="2.5" {...stroke} />
-      <path d="M8 5v14M16 5v14M3.5 12h17" {...stroke} />
-    </svg>
-  );
-}
-
-export function GameIcon({ className }: IconProps) {
-  return (
-    <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
-      <rect x="3" y="8" width="18" height="9.5" rx="4" {...stroke} />
-      <path d="M7.5 11v3M6 12.5h3M15.5 11.6h.01M17.8 13.6h.01" {...stroke} />
-    </svg>
-  );
-}
-
-export function ChatBubbleIcon({ className }: IconProps) {
-  return (
-    <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
-      <path d="M20 12.5c0 3.6-3.6 6.5-8 6.5-1 0-2-.15-2.9-.42L5 20l.8-3.3A6.3 6.3 0 0 1 4 12.5C4 8.9 7.6 6 12 6s8 2.9 8 6.5Z" {...stroke} />
-    </svg>
-  );
-}
-
-export function GlobeIcon({ className }: IconProps) {
-  return (
-    <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
-      <circle cx="12" cy="12" r="8.5" {...stroke} />
-      <path d="M3.5 12h17M12 3.5c2.4 2.3 3.6 5.2 3.6 8.5S14.4 18.2 12 20.5c-2.4-2.3-3.6-5.2-3.6-8.5S9.6 5.8 12 3.5Z" {...stroke} />
-    </svg>
-  );
-}
-
 export function iconFor(name: "spark" | "layout" | "bug" | "rocket") {
   switch (name) {
     case "layout":
@@ -368,14 +210,4 @@ export function iconFor(name: "spark" | "layout" | "bug" | "rocket") {
     default:
       return <SparkIcon />;
   }
-}
-
-export function MoreIcon({ className }: IconProps) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-      <circle cx="5.5" cy="12" r="1.7" />
-      <circle cx="12" cy="12" r="1.7" />
-      <circle cx="18.5" cy="12" r="1.7" />
-    </svg>
-  );
 }
