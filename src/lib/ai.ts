@@ -1,6 +1,6 @@
 import type { Attachment, ChatTurn, Personality, SourceRef } from "../types";
 import { modelById } from "../types";
-import { streamPuterChat, type PuterMessage } from "./puter";
+import { streamPuterChat, type PuterContentPart, type PuterMessage } from "./puter";
 
 /** The house style the assistant answers in, before personality shapes it. */
 function baseSystem(): string {
@@ -189,10 +189,24 @@ export function streamReply(options: StreamReplyOptions): Promise<string> {
   });
 }
 
-function toPuterMessages(turns: ChatTurn[]): PuterMessage[] {
-  return turns
-    .filter((turn) => turn.content.trim())
-    .map((turn) => ({ role: turn.role, content: turn.content }));
+/** Puter takes OpenAI-style content parts, so images ride along with the text. */
+export function toPuterMessages(turns: ChatTurn[]): PuterMessage[] {
+  const messages: PuterMessage[] = [];
+  for (const turn of turns) {
+    const images = imageAttachments(turn);
+    if (images.length === 0) {
+      if (turn.content.trim()) messages.push({ role: turn.role, content: turn.content });
+      continue;
+    }
+
+    const parts: PuterContentPart[] = [];
+    if (turn.content.trim()) parts.push({ type: "text", text: turn.content });
+    for (const image of images) {
+      if (image.dataUrl) parts.push({ type: "image_url", image_url: { url: image.dataUrl } });
+    }
+    if (parts.length > 0) messages.push({ role: turn.role, content: parts });
+  }
+  return messages;
 }
 
 /** Reads the text delta from one SSE event emitted by Gemini. */
@@ -227,6 +241,10 @@ async function geminiError(response: Response): Promise<AiError> {
 
   if (response.status === 400 || response.status === 403) {
     return new AiError(detail || "Gemini rejected the API key. Check it in Settings → API keys.");
+  }
+  // 404 here is the Gemini model route itself, not a missing app route.
+  if (response.status === 404) {
+    return new AiError(detail || "Google has no model by that name. Pick another Gemini model.");
   }
   if (response.status === 429) {
     return new AiError(detail || "Gemini rate limit reached for your key. Try again shortly.", { status: 429 });
@@ -388,6 +406,12 @@ async function groqError(response: Response): Promise<AiError> {
 
   if (response.status === 429) {
     return new AiError(detail || "Groq is rate limited.", { status: 429, retryAfterSeconds });
+  }
+  if (response.status === 404) {
+    return new AiError(
+      "Groq isn’t available on this deployment: the /api/chat route is missing. Deploy the Cloudflare Worker, or pick Puter Auto.",
+      { status: 404 },
+    );
   }
   return new AiError(
     detail || `Groq couldn’t answer that request (HTTP ${response.status}). Try again or pick another model.`,
