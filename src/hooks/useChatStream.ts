@@ -25,6 +25,33 @@ interface StartOptions {
 
 const FLUSH_MS = 48;
 
+/** A short, readable name derived from the first thing the user asked. */
+function autoTitle(text: string): string {
+  let clean = text.replace(/\s+/g, " ").trim();
+  clean = clean.replace(/^(hey|hi|hello)[,!\s]+/i, "");
+  clean = clean.replace(
+    /^(can you|could you|would you|please|pls|i need you to|i want you to|help me|i need to|i want to|tell me|explain to me)\s+/i,
+    "",
+  );
+  clean = clean.replace(/[?.!,:;]+$/, "");
+  const clause = clean.split(/[.!?;\n]/)[0] ?? clean;
+  const words = clause.split(" ").filter(Boolean).slice(0, 6).join(" ");
+  const title = (words || clean).slice(0, 60);
+  return title.charAt(0).toUpperCase() + title.slice(1);
+}
+
+/** Only replaces a title the app generated, never one the user typed. */
+function retitle(current: string, question: string): string {
+  const asked = question.replace(/\s+/g, " ").trim();
+  if (!asked) return current;
+  const head = asked.slice(0, 18).toLowerCase();
+  const existing = current.replace(/…$/, "").toLowerCase();
+  if (!current.trim() || existing === head || current.length > 48) {
+    return autoTitle(asked);
+  }
+  return current;
+}
+
 export function useChatStream(setState: Dispatch<SetStateAction<PersistedState>>) {
   const [streamingId, setStreamingId] = useState<string | null>(null);
   const [searchingId, setSearchingId] = useState<string | null>(null);
@@ -222,8 +249,10 @@ export function useChatStream(setState: Dispatch<SetStateAction<PersistedState>>
       currentRef.current = null;
       controllerRef.current = null;
       setStreamingId(null);
+      const asked = history.find((turn) => turn.role === "user")?.content ?? "";
       patchChat(chatId, (chat) => ({
         ...chat,
+        title: retitle(chat.title, asked),
         messages: chat.messages.map((message) =>
           message.id === messageId ? { ...message, pending: false } : message,
         ),
