@@ -1,14 +1,14 @@
 {
-  "name": "Aurora — AI chat",
-  "short_name": "Aurora",
-  "description": "A clean, minimal AI chat with voice, files, web search and personalities. Chats stay in your browser.",
+  "name": "AI chat",
+  "short_name": "AI chat",
+  "description": "A clean, minimal AI chat with voice, files and web search. Chats stay in your browser.",
   "id": "/",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#08080a",
-  "theme_color": "#08080a",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
   "categories": ["productivity", "utilities"],
   "icons": [
     {
