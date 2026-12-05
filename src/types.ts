@@ -214,7 +214,7 @@ export interface Settings {
 
 export const DEFAULT_SETTINGS: Settings = {
   theme: "light",
-  accent: "ink",
+  accent: "moss",
   width: "normal",
   reduceMotion: false,
   systemPrompt: "",
