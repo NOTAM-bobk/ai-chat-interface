@@ -59,9 +59,8 @@
 .rich .md-quote {
   margin: 0 0 13px;
   padding: 2px 0 2px 13px;
-  border-left: 2px solid rgba(255, 255, 255, 0.16);
-  color: #b6b6bf;
-  white-space: pre-line;
+  border-left: 2px solid var(--line-2, rgba(255, 255, 255, 0.16));
+  color: var(--text-2, #b6b6bf);
 }
 
 .rich .md-rule {
@@ -115,6 +114,13 @@
 }
 
 .rich .md-block {
+  --code-ink: #d9e2e9;
+  --syn-keyword: var(--accent, #7fa6f2);
+  --syn-string: color-mix(in srgb, var(--ok, #93c4a8) 82%, var(--text, #e7edf2));
+  --syn-number: var(--text-2, #bcc6cf);
+  --syn-comment: var(--muted-2, #78848f);
+  --syn-fn: var(--text, #e7edf2);
+  --syn-punct: var(--muted, #828e9a);
   max-width: 100%;
   margin: 0 0 14px;
   border: 1px solid rgba(255, 255, 255, 0.07);
@@ -164,12 +170,14 @@
 }
 
 .rich .md-code {
+  max-width: 100%;
   margin: 0;
   padding: 12px 14px;
   border: 0;
   border-radius: 0;
   background: transparent;
   overflow-x: auto;
+  overscroll-behavior-x: contain;
 }
 
 .rich .md-code code {
@@ -196,4 +204,112 @@
   50% {
     opacity: 0;
   }
+}
+
+
+/* ---------- tables ------------------------------------------------------- */
+
+.rich .md-table-wrap {
+  max-width: 100%;
+  margin: 0 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow-x: auto;
+}
+
+.rich .md-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
+.rich .md-table th,
+.rich .md-table td {
+  padding: 7px 11px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.rich .md-table th {
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.rich .md-table tr:last-child td {
+  border-bottom: 0;
+}
+
+/* ---------- nested + task lists ------------------------------------------ */
+
+.rich .md-list-children {
+  margin-top: 5px;
+}
+
+.rich .md-list-children > .md-list {
+  margin-bottom: 4px;
+}
+
+.rich .md-list-children > .md-paragraph {
+  margin-bottom: 6px;
+}
+
+.rich li.md-task {
+  list-style: none;
+}
+
+.rich .md-check {
+  width: 13px;
+  height: 13px;
+  margin: 0 7px 0 -19px;
+  vertical-align: -1px;
+  accent-color: var(--accent);
+}
+
+/* ---------- syntax tokens ------------------------------------------------ */
+
+.rich .tok-comment {
+  color: var(--syn-comment);
+  font-style: italic;
+}
+
+.rich .tok-punct {
+  color: var(--syn-punct);
+}
+
+.rich .tok-number,
+.rich .tok-property {
+  color: var(--syn-number);
+}
+
+.rich .tok-string,
+.rich .tok-tag {
+  color: var(--syn-string);
+}
+
+.rich .tok-operator {
+  color: var(--syn-fn);
+}
+
+.rich .tok-keyword {
+  color: var(--syn-keyword);
+  font-weight: 600;
+}
+
+.rich .tok-function {
+  color: var(--syn-fn);
+}
+
+/* The code surface stays the night desk in both themes, so light mode tints the
+   same tokens toward the block's ink instead of using a separate syntax theme. */
+[data-theme="light"] .rich .md-block {
+  --syn-keyword: color-mix(in srgb, var(--accent) 55%, var(--code-ink));
+  --syn-string: color-mix(in srgb, var(--ok) 55%, var(--code-ink));
+  --syn-number: color-mix(in srgb, var(--text) 28%, var(--code-ink));
+  --syn-comment: color-mix(in srgb, var(--muted-2) 42%, var(--code-ink));
+  --syn-fn: var(--code-ink);
+  --syn-punct: color-mix(in srgb, var(--muted) 58%, var(--code-ink));
 }
