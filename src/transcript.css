@@ -1,0 +1,111 @@
+/* Transcript behaviour: per-message actions, inline editing, the jump pill and
+   the scroll container. Imported by ChatView.tsx; every rule uses the existing
+   tokens from appearance.css and sits on top of the base message styles. */
+
+/* The thread is scrolled programmatically while streaming, so it must not also
+   animate with `scroll-behavior: smooth` (that is what makes pinning jitter). */
+.chat-view {
+  position: relative;
+}
+
+.chat-view .thread {
+  scroll-behavior: auto;
+  overflow-anchor: none;
+}
+
+.msg-tools {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s var(--ease);
+}
+
+.msg-body:hover .msg-tools,
+.msg:focus-within .msg-tools {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* Touch screens have no hover, so the actions just stay out. */
+@media (hover: none), (max-width: 960px) {
+  .msg-tools {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+.msg-actions .icon-btn.is-on {
+  opacity: 1;
+}
+
+.msg-tools .icon-btn:active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.msg-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  width: min(560px, 78vw);
+  padding: 10px 12px 9px;
+  border: 1px solid var(--accent);
+  border-radius: var(--r-card);
+  background: var(--surface);
+}
+
+.msg-edit textarea {
+  width: 100%;
+  min-height: 42px;
+  max-height: 320px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 14.5px;
+  line-height: 1.6;
+  resize: none;
+}
+
+.msg-edit textarea:focus {
+  outline: 0;
+}
+
+.msg-edit-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.jump-latest {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--line-2);
+  border-radius: 999px;
+  background: var(--raised);
+  color: var(--text-2);
+  font-size: 12px;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.22);
+  transform: translateX(-50%);
+  transition: background 0.12s var(--ease), color 0.12s var(--ease);
+}
+
+.jump-latest:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.jump-latest svg {
+  width: 14px;
+  height: 14px;
+}
