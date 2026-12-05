@@ -17,7 +17,6 @@ import {
 import { MAX_ATTACHMENTS, formatBytes, readAttachment } from "../lib/attachments";
 import {
   ArrowUpIcon,
-  GlobeIcon,
   MicIcon,
   PlusIcon,
   PromptIcon,
@@ -108,7 +107,8 @@ export function Composer({
   const transcriptBaseRef = useRef("");
   const stopPressedRef = useRef(false);
   const previousStreamingRef = useRef(streaming);
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const imagesInputRef = useRef<HTMLInputElement>(null);
+  const filesInputRef = useRef<HTMLInputElement>(null);
   const dragDepthRef = useRef(0);
 
   const model = modelById(modelId);
@@ -235,6 +235,8 @@ export function Composer({
     }
   }
 
+  const toolsOn = webSearch || computerAccess;
+
   return (
     <form
       className={`composer${dragging ? " is-dragging" : ""}`}
@@ -261,7 +263,7 @@ export function Composer({
         ref={textareaRef}
         rows={1}
         value={value}
-        placeholder={attachments.length > 0 ? "Add a note about these files…" : "Ask anything…"}
+        placeholder={attachments.length > 0 ? "Add a note…" : "Ask anything…"}
         autoComplete="off"
         spellCheck
         onChange={(event) => onChange(event.target.value)}
@@ -305,27 +307,69 @@ export function Composer({
 
       <div className="composer-bar">
         <div className="bar-left">
-          <button
-            type="button"
-            className="icon-btn attach"
-            aria-label="Add images or files"
-            title="Add images or files"
-            onClick={() => fileInputRef.current?.click()}
-          >
-            <PlusIcon />
-          </button>
           <input
-            ref={fileInputRef}
+            ref={imagesInputRef}
             type="file"
             multiple
             hidden
-            accept="image/*,.md,.markdown,.txt,.json,.csv,.tsv,.yaml,.yml,.toml,.ini,.log,.ts,.tsx,.js,.jsx,.css,.html,.py,.rb,.go,.rs,.java,.kt,.c,.h,.cpp,.cs,.php,.sh,.sql,.xml,.svg"
+            accept="image/*"
             onChange={(event) => {
               const files = Array.from(event.target.files ?? []);
               event.target.value = "";
               void addFiles(files);
             }}
           />
+          <input
+            ref={filesInputRef}
+            type="file"
+            multiple
+            hidden
+            accept=".md,.markdown,.txt,.json,.csv,.tsv,.yaml,.yml,.toml,.ini,.log,.ts,.tsx,.js,.jsx,.css,.html,.py,.rb,.go,.rs,.java,.kt,.c,.h,.cpp,.cs,.php,.sh,.sql,.xml,.svg"
+            onChange={(event) => {
+              const files = Array.from(event.target.files ?? []);
+              event.target.value = "";
+              void addFiles(files);
+            }}
+          />
+
+          <Popover
+            label="Add"
+            title="Add"
+            className={`picker--add${toolsOn ? " is-active" : ""}`}
+            icon={<PlusIcon />}
+          >
+            {(close) => (
+              <div className="picker-list add-menu">
+                <MenuItem
+                  selected={false}
+                  title="Photos"
+                  onClick={() => {
+                    close();
+                    imagesInputRef.current?.click();
+                  }}
+                />
+                <MenuItem
+                  selected={false}
+                  title="Files"
+                  onClick={() => {
+                    close();
+                    filesInputRef.current?.click();
+                  }}
+                />
+                <div className="picker-sep" role="presentation" />
+                <MenuItem
+                  selected={webSearch}
+                  title="Web search"
+                  onClick={() => onWebSearchChange(!webSearch)}
+                />
+                <MenuItem
+                  selected={computerAccess}
+                  title="Sandbox"
+                  onClick={() => onComputerAccessChange(!computerAccess)}
+                />
+              </div>
+            )}
+          </Popover>
 
           <Popover
             label={model.name}
@@ -358,7 +402,7 @@ export function Composer({
                     onOpenSettings();
                   }}
                 >
-                  Keys, sign-in and system prompt
+                  Keys and system prompt
                 </button>
               </div>
             )}
@@ -387,28 +431,6 @@ export function Composer({
               </div>
             )}
           </Popover>
-
-          <button
-            type="button"
-            className={`icon-btn web${webSearch ? " is-on" : ""}`}
-            aria-label="Search the web for this message"
-            aria-pressed={webSearch}
-            title={webSearch ? "Web search is on" : "Search the web for this message"}
-            onClick={() => onWebSearchChange(!webSearch)}
-          >
-            <GlobeIcon />
-          </button>
-
-          <button
-            type="button"
-            className={`icon-btn web${computerAccess ? " is-on" : ""}`}
-            aria-label="Run code in a sandbox"
-            aria-pressed={computerAccess}
-            title={computerAccess ? "Sandbox code is on" : "Run code in a sandbox"}
-            onClick={() => onComputerAccessChange(!computerAccess)}
-          >
-            <PromptIcon />
-          </button>
         </div>
 
         <div className="bar-right">
@@ -442,18 +464,6 @@ export function Composer({
           )}
         </div>
       </div>
-
-      {webSearch ? (
-        <p className="composer-hint">
-          <GlobeIcon /> Web search is on — this will be looked up before answering.
-        </p>
-      ) : null}
-
-      {computerAccess ? (
-        <p className="composer-hint">
-          <PromptIcon /> Sandbox code is on — replies may run short scripts to check their work.
-        </p>
-      ) : null}
     </form>
   );
 }
