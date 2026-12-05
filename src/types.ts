@@ -1,5 +1,8 @@
 export type Role = "user" | "assistant";
 
+/** Local thumbs feedback attached to a reply. */
+export type Feedback = "up" | "down";
+
 export interface Attachment {
   id: string;
   name: string;
@@ -27,6 +30,8 @@ export interface Message {
   error?: string;
   /** Web pages the reply was grounded in. */
   sources?: SourceRef[];
+  /** Local thumbs feedback, persisted with the chat. */
+  feedback?: Feedback;
   /** File names attached to a user message. */
   attachments?: Attachment[];
 }

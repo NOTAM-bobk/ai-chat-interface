@@ -85,6 +85,7 @@ function sanitizeMessages(value: unknown): Message[] {
       createdAt: typeof item.createdAt === "number" ? item.createdAt : Date.now(),
       stopped: item.stopped === true || wasPending ? true : undefined,
       error,
+      feedback: item.feedback === "up" || item.feedback === "down" ? item.feedback : undefined,
       attachments: sanitizeAttachments(item.attachments),
       sources: sanitizeSources(item.sources),
     });
