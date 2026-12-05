@@ -10,7 +10,7 @@ import {
   runInSandbox,
   takeComputerRun,
 } from "../lib/computer";
-import { searchPrompt, searchWeb } from "../lib/search";
+import { SearchUnavailableError, searchPrompt, searchWeb } from "../lib/search";
 import { uid } from "../lib/utils";
 
 interface StartOptions {
@@ -26,7 +26,7 @@ interface StartOptions {
 const FLUSH_MS = 48;
 
 /** A short, readable name derived from the first thing the user asked. */
-function autoTitle(text: string): string {
+export function autoTitle(text: string): string {
   const original = text.replace(/\s+/g, " ").trim();
   let clean = original;
   clean = clean.replace(/^(hey|hi|hello)[,!\s]+/i, "");
@@ -42,26 +42,31 @@ function autoTitle(text: string): string {
   return title.charAt(0).toUpperCase() + title.slice(1);
 }
 
-/**
- * Replaces a title the app generated, never one the user typed. Short first
- * messages are compared too, so "lisbon trip" still becomes a clean title.
- */
-function retitle(current: string, question: string): string {
-  const asked = question.replace(/\s+/g, " ").trim();
-  if (!asked) return current;
-
-  const askedLower = asked.toLowerCase();
-  const currentLower = current.replace(/…$/, "").toLowerCase().trim();
-  const looksGenerated =
-    !currentLower ||
-    askedLower.startsWith(currentLower) ||
-    current.endsWith("…") ||
-    current.length > 48;
-
-  return looksGenerated ? autoTitle(asked) : current;
+/** A message that carries no subject of its own, e.g. "hi", "thanks" or "ok". */
+export function isGreetingOnly(text: string): boolean {
+  return /^\s*(hey|hi|hello|yo|sup|howdy|good\s+(morning|afternoon|evening)|thanks|thank\s+you|cheers|ok|okay|cool|nice)(\s+there)?[\s,.!?]*$/i.test(
+    text,
+  );
 }
 
-export function useChatStream(setState: Dispatch<SetStateAction<PersistedState>>) {
+/**
+ * Titles are only replaced when the chat opened with a greeting that says nothing
+ * about the subject, and only until a real question has named it. Any other title
+ * came from the user's own words, so later messages must not rewrite it.
+ */
+export function retitle(current: string, first: string, latest: string): string {
+  const opening = first.replace(/\s+/g, " ").trim();
+  const newest = latest.replace(/\s+/g, " ").trim();
+  if (!opening || !newest) return current;
+  if (!isGreetingOnly(opening) || isGreetingOnly(newest)) return current;
+  const stillGreeting = isGreetingOnly(current) || current === autoTitle(opening);
+  return stillGreeting ? autoTitle(newest) : current;
+}
+
+export function useChatStream(
+  setState: Dispatch<SetStateAction<PersistedState>>,
+  onNotice?: (message: string) => void,
+) {
   const [streamingId, setStreamingId] = useState<string | null>(null);
   const [searchingId, setSearchingId] = useState<string | null>(null);
   const controllerRef = useRef<AbortController | null>(null);
@@ -190,9 +195,17 @@ export function useChatStream(setState: Dispatch<SetStateAction<PersistedState>>
               message.id === messageId ? { ...message, sources } : message,
             ),
           }));
+        } else {
+          onNotice?.("No web results for that. The reply used the model’s own knowledge.");
         }
-      } catch {
-        /* Search is best-effort: the reply still goes through. */
+      } catch (error) {
+        // Search is best-effort, but a missing route must not look like a search.
+        if (controller.signal.aborted) return;
+        onNotice?.(
+          error instanceof SearchUnavailableError
+            ? `${error.message} The reply used the model’s own knowledge.`
+            : "Web search failed. The reply used the model’s own knowledge.",
+        );
       } finally {
         if (runRef.current === runId) setSearchingId(null);
       }
@@ -258,13 +271,25 @@ export function useChatStream(setState: Dispatch<SetStateAction<PersistedState>>
       currentRef.current = null;
       controllerRef.current = null;
       setStreamingId(null);
-      const asked = history.find((turn) => turn.role === "user")?.content ?? "";
+      const asked = history.filter((turn) => turn.role === "user");
+      const firstAsked = asked[0]?.content ?? "";
+      const lastAsked = asked[asked.length - 1]?.content ?? "";
       patchChat(chatId, (chat) => ({
         ...chat,
-        title: retitle(chat.title, asked),
-        messages: chat.messages.map((message) =>
-          message.id === messageId ? { ...message, pending: false } : message,
-        ),
+        title: retitle(chat.title, firstAsked, lastAsked),
+        messages: chat.messages.map((message) => {
+          if (message.id !== messageId) return message;
+          // A provider can end a stream without sending a single token; say so
+          // instead of leaving a blank reply that reads as "stopped".
+          if (!message.content.trim()) {
+            return {
+              ...message,
+              pending: false,
+              error: "The model returned an empty reply. Try again or switch models.",
+            };
+          }
+          return { ...message, pending: false };
+        }),
       }));
     } catch (error) {
       if (runRef.current !== runId || controller.signal.aborted) return;
@@ -280,7 +305,7 @@ export function useChatStream(setState: Dispatch<SetStateAction<PersistedState>>
       patchChat(chatId, (chat) => ({
         ...chat,
         messages: chat.messages.map((item) =>
-          item.id === messageId ? { ...item, error: message, pending: false, stopped: true } : item,
+          item.id === messageId ? { ...item, error: message, pending: false, stopped: false } : item,
         ),
       }));
     }
