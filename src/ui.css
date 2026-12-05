@@ -1,6 +1,6 @@
 /* ---------------------------------------------------------------------------
    Shell: sidebar, greeting, thread and composer geometry.
-   Tokens live in appearance.css; theme, accents and motion live there too.
+   The token contract, themes, accents and motion all live in appearance.css.
    Radii follow the nesting rule: controls 9, cards 13, panels 16.
    --------------------------------------------------------------------------- */
 
@@ -139,8 +139,11 @@
 
 /* ---------- greeting ----------------------------------------------------- */
 
+/* Centred in the space above the composer. Auto margins collapse to zero when
+   the copy is taller than the viewport, so short screens stay scrollable. */
 .hero {
-  padding: clamp(64px, 16vh, 150px) 28px 24px;
+  margin-block: auto;
+  padding: 24px 28px;
 }
 
 .hero-head {
@@ -164,7 +167,7 @@
   line-height: 1.62;
 }
 
-/* The signature: one hairline, one accent strand, left aligned with the copy. */
+/* The signature: one hairline with a single accent strand, left aligned to the copy. */
 .hero-rule {
   position: relative;
   height: 1px;
@@ -223,13 +226,14 @@
   color: var(--accent);
 }
 
+/* One horizon per screen: no second rule above the model row. */
 .hero .context {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin-top: 26px;
-  padding-top: 14px;
-  border-top: 1px solid var(--line);
+  margin-top: 22px;
+  padding-top: 0;
+  border-top: 0;
 }
 
 .context-note {
@@ -301,6 +305,11 @@
   border-radius: var(--r-card);
   background: #0c1116;
   overflow: hidden;
+}
+
+/* On the night palette the block needs a step up from the page to read as a card. */
+[data-theme="dark"] .rich .md-block {
+  background: #101419;
 }
 
 [data-theme] .rich .md-code {
@@ -510,10 +519,6 @@
 /* ---------- desktop ------------------------------------------------------ */
 
 @media (min-width: 961px) {
-  .hero {
-    padding-top: clamp(88px, 19vh, 168px);
-  }
-
   .chat-head {
     position: static;
     padding-top: 18px;
@@ -561,11 +566,12 @@
   }
 
   .hero {
-    padding: clamp(48px, 12vh, 100px) 20px 20px;
+    padding: 20px;
   }
 
+  /* Match the hero gutter so the composer edge lines up with the copy. */
   .composer-tail {
-    padding: 0 12px 10px;
+    padding: 0 20px 12px;
   }
 
   .suggestion {
