@@ -1,27 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import type {
-  Attachment,
-  Chat,
-  ChatTurn,
-  Message,
-  Personality,
-  Settings,
-} from "./types";
-import { modelById, providerForModel } from "./types";
+import type { Chat, ChatTurn, Message, Mode, Provider } from "./types";
 import { ChatView } from "./components/ChatView";
 import { Composer } from "./components/Composer";
 import { Hero } from "./components/Hero";
-import { Settings as SettingsDialog } from "./components/Settings";
+import { Settings } from "./components/Settings";
 import { Sidebar } from "./components/Sidebar";
 import { Toast, type ToastData } from "./components/Toast";
 import { MenuIcon } from "./components/icons";
 import { useChatStream } from "./hooks/useChatStream";
 import { useMediaQuery } from "./hooks/useMediaQuery";
 import { usePersistentState } from "./hooks/usePersistentState";
-import { attachmentContext, attachmentMeta } from "./lib/attachments";
-import { dataFilename, exportData } from "./lib/data";
-import { dayKey } from "./lib/dates";
-import { parseState, storageAvailable } from "./lib/storage";
+import { storageAvailable } from "./lib/storage";
 import { chatToMarkdown, downloadFile, slugify, truncate, uid } from "./lib/utils";
 
 interface ToastState extends ToastData {
@@ -30,9 +19,8 @@ interface ToastState extends ToastData {
 
 export default function App() {
   const [state, setState] = usePersistentState();
-  const { streamingId, searchingId, start, stop } = useChatStream(setState);
+  const { streamingId, start, stop } = useChatStream(setState);
   const [draft, setDraft] = useState("");
-  const [files, setFiles] = useState<Attachment[]>([]);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [toast, setToast] = useState<ToastState | null>(null);
@@ -42,14 +30,11 @@ export default function App() {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const burgerRef = useRef<HTMLButtonElement>(null);
   const wasSidebarOpen = useRef(false);
-  const previousStreamingRef = useRef<string | null>(null);
-  const lastStreamChatRef = useRef<string | null>(null);
 
   const activeChat = useMemo(
     () => state.chats.find((chat) => chat.id === state.activeId) ?? null,
     [state.chats, state.activeId],
   );
-  const model = modelById(state.prefs.model);
 
   const streamingChatId = useMemo(() => {
     if (!streamingId) return null;
@@ -75,50 +60,6 @@ export default function App() {
     if (window.matchMedia("(min-width: 961px)").matches) textareaRef.current?.focus();
   }, []);
 
-  useEffect(() => {
-    const root = document.documentElement;
-    root.dataset.theme = state.settings.theme;
-    root.dataset.accent = state.settings.accent;
-    root.dataset.width = state.settings.width;
-    root.dataset.motion = state.settings.reduceMotion ? "reduce" : "full";
-
-    const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute("content", state.settings.theme === "light" ? "#f8f7f4" : "#08080a");
-  }, [state.settings]);
-
-  useEffect(() => {
-    if (streamingChatId) lastStreamChatRef.current = streamingChatId;
-  }, [streamingChatId]);
-
-  // Fire when a reply finishes while the user is looking somewhere else.
-  useEffect(() => {
-    const wasStreaming = previousStreamingRef.current;
-    previousStreamingRef.current = streamingId;
-    if (!wasStreaming || streamingId) return;
-
-    const chatId = lastStreamChatRef.current;
-    if (!chatId) return;
-    if (!state.settings.notifyReplies) return;
-    if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
-
-    const chat = state.chats.find((item) => item.id === chatId);
-    const reply = [...(chat?.messages ?? [])].reverse().find((message) => message.role === "assistant");
-    if (!reply?.content.trim()) return;
-
-    const watching = !document.hidden && document.hasFocus() && state.activeId === chatId;
-    if (watching) return;
-
-    const notification = new Notification(chat?.title ?? "Reply ready", {
-      body: truncate(reply.content.replace(/[#*`>]/g, ""), 120),
-      tag: `aurora-${chatId}`,
-    });
-    notification.onclick = () => {
-      window.focus();
-      setState((previous) => ({ ...previous, activeId: chatId }));
-      notification.close();
-    };
-  }, [streamingId, state.chats, state.activeId, state.settings.notifyReplies, setState]);
-
   function notify(message: string) {
     setToast({ message });
   }
@@ -128,45 +69,18 @@ export default function App() {
     setSettingsOpen(true);
   }
 
-  function askForNotifications() {
-    if (!state.settings.notifyReplies) return;
-    if (typeof Notification === "undefined") return;
-    if (Notification.permission !== "default") return;
-    void Notification.requestPermission().catch(() => undefined);
-  }
-
   function sendMessage() {
-    const note = draft.trim();
-    if ((!note && files.length === 0) || streamingId) return;
-    askForNotifications();
-
-    const images = files.filter((attachment) => attachment.kind === "image");
-    if (images.length > 0 && !model.vision) {
-      notify(`${model.name} can’t read images. Switch to Gemini or Llama 4 Maverick.`);
-      return;
-    }
+    const text = draft.trim();
+    if (!text || streamingId) return;
 
     const now = Date.now();
     const chatId = activeChat?.id ?? uid("chat");
-    const today = dayKey();
-    const context = attachmentContext(files);
-    const display = note || `Attached ${files[0]?.name ?? "file"}`;
-    const userMessage: Message = {
-      id: uid("msg"),
-      role: "user",
-      content: display,
-      createdAt: now,
-      attachments: files.length > 0 ? attachmentMeta(files) : undefined,
-    };
+    const userMessage: Message = { id: uid("msg"), role: "user", content: text, createdAt: now };
     const history: ChatTurn[] = [
       ...(activeChat?.messages ?? [])
-        .map(({ role, content, attachments }) => ({
-          role,
-          content,
-          attachments: attachments?.filter((attachment) => attachment.kind === "image"),
-        }))
+        .map(({ role, content }) => ({ role, content }))
         .filter((turn) => turn.content.trim()),
-      { role: "user", content: context ? `${display}\n\n${context}` : display, attachments: images },
+      { role: "user", content: text },
     ];
 
     setState((previous) => {
@@ -176,35 +90,21 @@ export default function App() {
             chat.id === chatId ? { ...chat, updatedAt: now, messages: [...chat.messages, userMessage] } : chat,
           )
         : [
-            { id: chatId, title: truncate(display, 48), createdAt: now, updatedAt: now, messages: [userMessage] },
+            { id: chatId, title: truncate(text, 48), createdAt: now, updatedAt: now, messages: [userMessage] },
             ...previous.chats,
           ];
-      return {
-        ...previous,
-        chats,
-        activeId: chatId,
-        activity: previous.activity.includes(today) ? previous.activity : [...previous.activity, today],
-      };
+      return { ...previous, chats, activeId: chatId };
     });
 
     setDraft("");
-    setFiles([]);
     setSidebarOpen(false);
-    void start({
-      chatId,
-      history,
-      personality: state.prefs.personality,
-      modelId: state.prefs.model,
-      settings: state.settings,
-      webSearch: state.prefs.webSearch,
-    });
+    void start({ chatId, history, mode: state.prefs.mode, provider: state.prefs.provider });
   }
 
   function newChat() {
     stop();
     setState((previous) => ({ ...previous, activeId: null }));
     setDraft("");
-    setFiles([]);
     setSidebarOpen(false);
     window.setTimeout(() => textareaRef.current?.focus(), 0);
   }
@@ -278,96 +178,37 @@ export default function App() {
 
     const history: ChatTurn[] = activeChat.messages
       .slice(0, index)
-      .map(({ role, content, attachments }) => ({
-        role,
-        content,
-        attachments: attachments?.filter((attachment) => attachment.kind === "image"),
-      }))
+      .map(({ role, content }) => ({ role, content }))
       .filter((turn) => turn.content.trim());
     if (!history.some((turn) => turn.role === "user")) return;
 
     void start({
       chatId: activeChat.id,
       history,
-      personality: state.prefs.personality,
-      modelId: state.prefs.model,
-      settings: state.settings,
-      webSearch: state.prefs.webSearch,
+      mode: state.prefs.mode,
+      provider: state.prefs.provider,
       replaceId: messageId,
     });
   }
 
-  function exportChatById(id: string) {
-    const chat = state.chats.find((item) => item.id === id);
-    if (!chat) return;
-    downloadFile(`${slugify(chat.title)}.md`, chatToMarkdown(chat), "text/markdown;charset=utf-8");
+  function exportChat() {
+    if (!activeChat) return;
+    downloadFile(`${slugify(activeChat.title)}.md`, chatToMarkdown(activeChat), "text/markdown;charset=utf-8");
     notify("Transcript downloaded.");
   }
 
-  function exportChat() {
-    if (activeChat) exportChatById(activeChat.id);
+  function setMode(mode: Mode) {
+    setState((previous) => ({ ...previous, prefs: { ...previous.prefs, mode } }));
   }
 
-  function setModel(modelId: string) {
+  function setProvider(provider: Provider) {
     if (streamingId) stop();
-    setState((previous) => ({
-      ...previous,
-      prefs: { ...previous.prefs, model: modelId, provider: providerForModel(modelId) },
-    }));
-  }
-
-  function setPersonality(personality: Personality) {
-    setState((previous) => ({ ...previous, prefs: { ...previous.prefs, personality } }));
-  }
-
-  function setWebSearch(webSearch: boolean) {
-    setState((previous) => ({ ...previous, prefs: { ...previous.prefs, webSearch } }));
-  }
-
-  function setComputerAccess(computerAccess: boolean) {
-    updateSettings({ computerAccess });
-  }
-
-  function updateSettings(patch: Partial<Settings>) {
-    setState((previous) => ({ ...previous, settings: { ...previous.settings, ...patch } }));
-  }
-
-  function exportAllData() {
-    downloadFile(dataFilename(), exportData(state), "application/json");
-    notify("Backup downloaded. API keys stay on this device.");
-  }
-
-  function importData(file: File) {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const text = typeof reader.result === "string" ? reader.result : "";
-      const imported = parseState(text);
-      if (!imported) {
-        notify("That file isn’t a chat backup.");
-        return;
-      }
-      stop();
-      setState((previous) => ({
-        ...imported,
-        settings: { ...imported.settings, geminiKey: previous.settings.geminiKey },
-        activeId: imported.activeId ?? imported.chats[0]?.id ?? null,
-      }));
-      notify(`Imported ${imported.chats.length} ${imported.chats.length === 1 ? "chat" : "chats"}.`);
-    };
-    reader.onerror = () => notify("Couldn’t read that file.");
-    reader.readAsText(file);
+    setState((previous) => ({ ...previous, prefs: { ...previous.prefs, provider } }));
   }
 
   function clearChats() {
     stop();
-    setState({
-      version: 3,
-      chats: [],
-      activity: [],
-      activeId: null,
-      prefs: state.prefs,
-      settings: state.settings,
-    });
+    setState({ version: 4, chats: [], activeId: null, prefs: state.prefs });
     setSettingsOpen(false);
     notify("All chats deleted.");
   }
@@ -399,6 +240,11 @@ export default function App() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
+  function applySuggestion(prompt: string) {
+    setDraft(prompt);
+    textareaRef.current?.focus();
+  }
+
   return (
     <div className={`app${activeChat ? " is-chatting" : ""}`}>
       <Sidebar
@@ -410,7 +256,6 @@ export default function App() {
         onNew={newChat}
         onDelete={deleteChat}
         onRename={renameChat}
-        onExport={exportChatById}
         onOpenSettings={openSettings}
         onClose={() => setSidebarOpen(false)}
       />
@@ -448,8 +293,8 @@ export default function App() {
             <ChatView
               chat={activeChat}
               streamingId={streamingId}
-              searchingId={searchingId}
-              modelId={state.prefs.model}
+              mode={state.prefs.mode}
+              provider={state.prefs.provider}
               onRegenerate={regenerate}
               onExport={exportChat}
               onDelete={() => deleteChat(activeChat.id)}
@@ -457,7 +302,11 @@ export default function App() {
             />
           ) : (
             <div className="hero-scroll">
-              <Hero modelId={state.prefs.model} onOpenSettings={openSettings} />
+              <Hero
+                provider={state.prefs.provider}
+                onOpenSettings={openSettings}
+                onSuggestion={applySuggestion}
+              />
             </div>
           )}
 
@@ -469,43 +318,28 @@ export default function App() {
               onStop={stop}
               onNotify={notify}
               streaming={streamingId !== null}
-              modelId={state.prefs.model}
-              onModelChange={setModel}
-              personality={state.prefs.personality}
-              onPersonalityChange={setPersonality}
-              webSearch={state.prefs.webSearch}
-              onWebSearchChange={setWebSearch}
-              computerAccess={state.settings.computerAccess}
-              onComputerAccessChange={setComputerAccess}
-              attachments={files}
-              onAttachmentsChange={setFiles}
+              mode={state.prefs.mode}
+              onModeChange={setMode}
+              provider={state.prefs.provider}
               onOpenSettings={openSettings}
               textareaRef={textareaRef}
             />
             <p className="foot">
-              {storageOk
-                ? model.provider === "gemini" && !state.settings.geminiKey
-                  ? "Add your Gemini key in Settings → API keys to use this model."
-                  : `${model.name} · chats stay in this browser.`
-                : "This browser blocks local storage, so chats won’t be saved."}
+              {storageOk ? "Chats stay in this browser." : "Storage is blocked, so chats won’t be saved."}
             </p>
           </div>
         </div>
       </main>
 
-      <SettingsDialog
+      <Settings
         open={settingsOpen}
         onClose={() => setSettingsOpen(false)}
-        modelId={state.prefs.model}
-        onModelChange={setModel}
+        provider={state.prefs.provider}
+        onProviderChange={setProvider}
         chatCount={state.chats.length}
         onClearChats={clearChats}
         storageOk={storageOk}
         onNotify={notify}
-        settings={state.settings}
-        onSettingsChange={updateSettings}
-        onExportData={exportAllData}
-        onImportData={importData}
       />
 
       {toast ? (
