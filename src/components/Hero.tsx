@@ -8,9 +8,9 @@ const PROVIDER_NOTE: Record<string, string> = {
 };
 
 const SUGGESTIONS = [
-  { icon: PencilIcon, label: "Draft or rewrite something", prompt: "Write " },
-  { icon: GlobeIcon, label: "Look up something recent", prompt: "Search the web for " },
-  { icon: PromptIcon, label: "Explain a piece of code", prompt: "Explain this code:\n\n" },
+  { icon: PencilIcon, label: "Draft or rewrite something", prompt: "Write ", webSearch: false },
+  { icon: GlobeIcon, label: "Look up something recent", prompt: "Search the web for ", webSearch: true },
+  { icon: PromptIcon, label: "Explain a piece of code", prompt: "Explain this code:\n\n", webSearch: false },
 ];
 
 /** Drops a starter into the composer and focuses it. */
@@ -26,10 +26,12 @@ function prefill(text: string) {
 
 interface HeroProps {
   modelId: string;
+  webSearch: boolean;
   onOpenSettings: () => void;
+  onWebSearchChange: (enabled: boolean) => void;
 }
 
-export function Hero({ modelId, onOpenSettings }: HeroProps) {
+export function Hero({ modelId, webSearch, onOpenSettings, onWebSearchChange }: HeroProps) {
   const model = modelById(modelId);
 
   return (
@@ -47,9 +49,16 @@ export function Hero({ modelId, onOpenSettings }: HeroProps) {
       <div className="hero-rule" aria-hidden="true" />
 
       <ul className="suggestions">
-        {SUGGESTIONS.map(({ icon: Icon, label, prompt }) => (
+        {SUGGESTIONS.map(({ icon: Icon, label, prompt, webSearch: needsSearch }) => (
           <li key={label}>
-            <button type="button" className="suggestion" onClick={() => prefill(prompt)}>
+            <button
+              type="button"
+              className="suggestion"
+              onClick={() => {
+                if (needsSearch && !webSearch) onWebSearchChange(true);
+                prefill(prompt);
+              }}
+            >
               <Icon />
               <span>{label}</span>
             </button>

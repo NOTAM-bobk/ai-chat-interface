@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type {
   Attachment,
   Chat,
@@ -30,12 +30,13 @@ interface ToastState extends ToastData {
 
 export default function App() {
   const [state, setState] = usePersistentState();
-  const { streamingId, searchingId, start, stop } = useChatStream(setState);
+  const [toast, setToast] = useState<ToastState | null>(null);
+  const notify = useCallback((message: string) => setToast({ message }), []);
+  const { streamingId, searchingId, start, stop } = useChatStream(setState, notify);
   const [draft, setDraft] = useState("");
   const [files, setFiles] = useState<Attachment[]>([]);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [toast, setToast] = useState<ToastState | null>(null);
   const [storageOk] = useState(storageAvailable);
   const isMobile = useMediaQuery("(max-width: 960px)");
 
@@ -119,10 +120,6 @@ export default function App() {
     };
   }, [streamingId, state.chats, state.activeId, state.settings.notifyReplies, setState]);
 
-  function notify(message: string) {
-    setToast({ message });
-  }
-
   function openSettings() {
     setSidebarOpen(false);
     setSettingsOpen(true);
@@ -142,7 +139,7 @@ export default function App() {
 
     const images = files.filter((attachment) => attachment.kind === "image");
     if (images.length > 0 && !model.vision) {
-      notify(`${model.name} can’t read images. Switch to Gemini or Llama 4 Maverick.`);
+      notify(`${model.name} can’t read images. Switch to Puter Auto, Gemini, or Llama 4 Maverick.`);
       return;
     }
 
@@ -457,7 +454,12 @@ export default function App() {
             />
           ) : (
             <div className="hero-scroll">
-              <Hero modelId={state.prefs.model} onOpenSettings={openSettings} />
+              <Hero
+                modelId={state.prefs.model}
+                webSearch={state.prefs.webSearch}
+                onOpenSettings={openSettings}
+                onWebSearchChange={setWebSearch}
+              />
             </div>
           )}
 
