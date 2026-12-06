@@ -3,10 +3,15 @@
   "name": "aurora-chat",
   "main": "./worker/index.js",
   "compatibility_date": "2025-11-01",
+  // No routes or zone: the Worker publishes on https://aurora-chat.<account>.workers.dev
+  "workers_dev": true,
   "assets": {
+    // `npm run build` writes the Vite SPA here before every deploy.
     "directory": "./dist",
     "binding": "ASSETS",
-    "not_found_handling": "404-page",
+    // Unknown paths return index.html so client-side routes work on a hard refresh.
+    "not_found_handling": "single-page-application",
+    // /api/* must hit the Worker before the asset server answers with the shell.
     "run_worker_first": ["/api/*"]
   },
   "observability": {

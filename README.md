@@ -73,12 +73,54 @@ npm run dev:worker               # builds, then runs wrangler dev
 
 ## Deploy to Cloudflare
 
-The repo is a single Worker: static assets from `dist/` plus `/api/chat` and `/api/search`.
+The repo is a single Worker: it serves the Vite build from `dist/` and owns `/api/chat`, `/api/search` and `/api/health`. `wrangler.jsonc` has no zone routes, so it publishes on:
+
+```
+https://aurora-chat.<your-account-subdomain>.workers.dev
+```
+
+Static assets use Workers Static Assets with `not_found_handling: "single-page-application"`, and `run_worker_first: ["/api/*"]` sends API calls to the Worker before the asset server can answer with the HTML shell.
+
+### Automatic deploys (GitHub Actions)
+
+`.github/workflows/deploy.yml` builds and deploys on every push to `main`, and can also be started from **Actions → Deploy to Cloudflare → Run workflow**. It fails with a clear error if the repository secrets are missing. One-time setup:
+
+1. Create a Cloudflare API token: **My Profile → API Tokens → Create Token → Edit Cloudflare Workers** template. It needs `Workers Scripts: Edit`, `Workers KV Storage: Edit` and access to your account's Workers subdomain. Copy the token once.
+2. Copy your **Account ID** from **Workers & Pages → Account details** in the Cloudflare dashboard.
+3. In GitHub: **Settings → Secrets and variables → Actions → New repository secret**, and add both:
+   - `CLOUDFLARE_API_TOKEN`
+   - `CLOUDFLARE_ACCOUNT_ID`
+4. Add the Worker's runtime secrets (below) in Cloudflare, then push to `main`.
+
+### Secrets the Worker reads
+
+Set these in **Cloudflare dashboard → Workers & Pages → aurora-chat → Settings → Variables and Secrets**, or with Wrangler. Vercel uses the same names.
+
+| Name | Required | Purpose |
+| --- | --- | --- |
+| `GROQ_API_KEY` | for Groq models | Server-side Groq key. It never reaches the browser. |
+| `TAVILY_API_KEY` | optional | Full web results. Without it, search falls back to keyless DuckDuckGo answers and Wikipedia. |
+| `GROQ_MODEL` | optional | Overrides the default `openai/gpt-oss-120b`. |
 
 ```bash
-npx wrangler secret put GROQ_API_KEY   # optional
+npx wrangler secret put GROQ_API_KEY
+npx wrangler secret put TAVILY_API_KEY   # optional
 npm run deploy
 ```
+
+### Deploy by hand
+
+```bash
+npm ci
+npm run deploy          # build, then wrangler deploy
+npm run deploy:dry-run  # build the bundle and assets without credentials
+```
+
+`npm run dev:worker` runs the built app and the API together at http://localhost:8787 and reads `.dev.vars`.
+
+## Vercel fallback
+
+If the existing Vercel project is re-enabled, `vercel.json` plus `api/chat.js`, `api/search.js` and `api/health.js` keep the same API working there. They import `worker/index.js`, so there is one implementation of both routes. Add `GROQ_API_KEY` (and optionally `TAVILY_API_KEY`, `GROQ_MODEL`) in **Vercel → Project → Settings → Environment Variables**, then redeploy. Vercel's Node functions cap request bodies at 4.5 MB, so very large image attachments can fail there; the Cloudflare Worker accepts up to 12 MB.
 
 ## Checks
 

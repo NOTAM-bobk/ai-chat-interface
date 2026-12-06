@@ -2,6 +2,7 @@ node_modules
 dist
 dist-ssr
 .wrangler
+.vercel
 .env
 .env.*
 .dev.vars

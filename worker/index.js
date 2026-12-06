@@ -107,8 +107,9 @@ async function chat(request, env) {
     return json({ error: "Use POST for /api/chat." }, 405, { allow: "POST" });
   }
   if (!env.GROQ_API_KEY) {
+    const host = new URL(request.url).host;
     return json(
-      { error: "Groq isn’t configured on this deployment. Add the GROQ_API_KEY secret, or use Puter." },
+      { error: `Groq isn’t configured on ${host}. Add the GROQ_API_KEY secret, or use Puter.` },
       503,
     );
   }
