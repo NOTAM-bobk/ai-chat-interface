@@ -93,6 +93,13 @@ function sanitizeMessages(value: unknown): Message[] {
         typeof item.contextDropped === "number" && item.contextDropped > 0
           ? Math.floor(item.contextDropped)
           : undefined,
+      // A scheduled retry survives a reload so the countdown can resume.
+      retryAt:
+        typeof item.retryAt === "number" && item.retryAt > 0 ? Math.floor(item.retryAt) : undefined,
+      retryAttempt:
+        typeof item.retryAttempt === "number" && item.retryAttempt > 0
+          ? Math.floor(item.retryAttempt)
+          : undefined,
     });
   }
   return messages;

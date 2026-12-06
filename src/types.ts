@@ -9,9 +9,9 @@ export interface Attachment {
   kind: "image" | "text";
   mime: string;
   size: number;
-  /** Base64 data URL for images. Kept in memory only — never persisted. */
+  /** Base64 data URL for images. Stored in IndexedDB, not localStorage. */
   dataUrl?: string;
-  /** Extracted text for documents. Kept in memory only — never persisted. */
+  /** Extracted text for documents. Stored in IndexedDB, not localStorage. */
   text?: string;
 }
 
@@ -38,6 +38,10 @@ export interface Message {
   contextFrom?: string;
   /** How many older messages were left out of this reply. */
   contextDropped?: number;
+  /** When a rate-limited reply will retry itself, in epoch milliseconds. */
+  retryAt?: number;
+  /** How many automatic retries have already run for this reply. */
+  retryAttempt?: number;
 }
 
 export interface ChatTurn {
