@@ -94,7 +94,12 @@ export function loadPuter(): Promise<PuterSdk> {
     script.addEventListener("load", settle, { once: true });
     script.addEventListener(
       "error",
-      () => reject(new Error("Puter couldn’t load. Check your connection and try again.")),
+      () =>
+        reject(
+          new Error(
+            "Puter couldn’t load from js.puter.com. If this network blocks it, use Gemini with your own key, or Groq when this site has a backend.",
+          ),
+        ),
       { once: true },
     );
     document.head.append(script);
@@ -162,6 +167,11 @@ function puterError(error: unknown): Error {
   }
   if (/popup|blocked/i.test(message)) {
     return new Error("Your browser blocked the Puter sign-in window. Allow pop-ups for this site and try again.");
+  }
+  if (/failed to fetch|network ?error|load failed|econn|timed? ?out/i.test(message)) {
+    return new Error(
+      "Puter couldn’t be reached from this browser. Check your connection, or switch to Gemini (with your own key) in the model picker.",
+    );
   }
   return new Error(message || "Puter couldn’t answer. Try again.");
 }

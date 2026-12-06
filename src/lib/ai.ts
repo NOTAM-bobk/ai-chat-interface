@@ -1,6 +1,7 @@
 import type { Attachment, ChatTurn, Personality, SourceRef } from "../types";
 import { modelById } from "../types";
 import { streamPuterChat, type PuterContentPart, type PuterMessage } from "./puter";
+import { backendHost, probeBackend } from "./backend";
 
 /** The house style the assistant answers in, before personality shapes it. */
 function baseSystem(): string {
@@ -385,6 +386,24 @@ export function textFromSseEvent(event: string): string {
   }
 }
 
+function isHtmlResponse(response: Response): boolean {
+  return (response.headers.get("content-type") ?? "").includes("text/html");
+}
+
+/** Asks the real host instead of guessing why an /api route didn't answer. */
+async function routeMissingError(provider: string): Promise<AiError> {
+  const backend = await probeBackend();
+  const host = backendHost();
+  if (!backend.available) {
+    return new AiError(
+      `${provider} needs this site’s /api backend, and ${host} isn’t serving one. Pick Puter Auto, or open the Cloudflare deployment.`,
+    );
+  }
+  return new AiError(
+    `${provider} is missing from the backend on ${host}. Deploy the current Worker, or pick Puter Auto.`,
+  );
+}
+
 async function groqError(response: Response): Promise<AiError> {
   const retryAfter = Number(response.headers.get("retry-after"));
   const retryAfterSeconds = Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : undefined;
@@ -407,11 +426,8 @@ async function groqError(response: Response): Promise<AiError> {
   if (response.status === 429) {
     return new AiError(detail || "Groq is rate limited.", { status: 429, retryAfterSeconds });
   }
-  if (response.status === 404) {
-    return new AiError(
-      "Groq isn’t available on this deployment: the /api/chat route is missing. Deploy the Cloudflare Worker, or pick Puter Auto.",
-      { status: 404 },
-    );
+  if (response.status === 404 || isHtmlResponse(response)) {
+    return routeMissingError("Groq");
   }
   return new AiError(
     detail || `Groq couldn’t answer that request (HTTP ${response.status}). Try again or pick another model.`,
@@ -479,8 +495,9 @@ async function streamGroq({ messages, system, signal, onDelta, model, temperatur
   if (!response.body) throw new AiError("Groq returned an empty response. Try again.");
   const contentType = response.headers.get("content-type") ?? "";
   if (!contentType.includes("text/event-stream")) {
+    if (isHtmlResponse(response)) throw await routeMissingError("Groq");
     throw new AiError(
-      "Groq isn’t reachable from this deployment. Add GROQ_API_KEY to the Worker, or pick Puter Auto.",
+      `The backend on ${backendHost()} answered /api/chat without a stream. Try again, or pick Puter Auto.`,
     );
   }
 

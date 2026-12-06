@@ -1,3 +1,5 @@
+import { backendHost, probeBackend } from "./backend";
+
 export interface SearchResult {
   title: string;
   url: string;
@@ -16,6 +18,15 @@ export class SearchUnavailableError extends Error {
     super(message);
     this.name = "SearchUnavailableError";
   }
+}
+
+/** Names the host and asks its backend instead of assuming search is deployed. */
+async function unavailableReason(): Promise<string> {
+  const backend = await probeBackend();
+  const host = backendHost();
+  return backend.available
+    ? `Web search is missing from the backend on ${host}.`
+    : `Web search needs this site’s /api backend, and ${host} isn’t serving one.`;
 }
 
 /**
@@ -41,7 +52,7 @@ export async function searchWeb(query: string, signal: AbortSignal): Promise<Sea
   }
 
   if (response.status === 404 || response.status === 405) {
-    throw new SearchUnavailableError("Web search isn’t available here: the /api/search route is missing.");
+    throw new SearchUnavailableError(await unavailableReason());
   }
   if (!response.ok) {
     throw new SearchUnavailableError(`Web search couldn’t be reached (HTTP ${response.status}).`);
@@ -50,7 +61,7 @@ export async function searchWeb(query: string, signal: AbortSignal): Promise<Sea
   const contentType = response.headers.get("content-type") ?? "";
   if (!contentType.includes("application/json")) {
     // A static host answers unknown paths with the HTML shell.
-    throw new SearchUnavailableError("Web search isn’t available here: the /api/search route is missing.");
+    throw new SearchUnavailableError(await unavailableReason());
   }
 
   try {
