@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type {
   Attachment,
   Chat,
@@ -12,22 +12,38 @@ import { modelById, providerForModel } from "./types";
 import { ChatView } from "./components/ChatView";
 import { Composer } from "./components/Composer";
 import { Hero } from "./components/Hero";
-import { Settings as SettingsDialog } from "./components/Settings";
+import type { SettingsTab } from "./components/Settings";
 import { Sidebar } from "./components/Sidebar";
 import { Toast, type ToastData } from "./components/Toast";
-import { ShareDialog } from "./components/ShareDialog";
 import { SharedUnavailable, SharedView } from "./components/SharedView";
 import { MenuIcon } from "./components/icons";
 import { useChatStream } from "./hooks/useChatStream";
 import { useMediaQuery } from "./hooks/useMediaQuery";
 import { usePersistentState } from "./hooks/usePersistentState";
-import { attachmentContext, attachmentMeta } from "./lib/attachments";
+import { MAX_ATTACHMENTS, attachmentContext, attachmentMeta, readAttachment } from "./lib/attachments";
+import {
+  clearAttachmentPayloads,
+  deleteAttachmentPayloads,
+  hydrateTurns,
+  saveAttachmentPayloads,
+} from "./lib/attachmentStore";
+import type { SlashId } from "./lib/slash";
 import { dataFilename, exportData } from "./lib/data";
 import { dayKey } from "./lib/dates";
 import { parseState, storageAvailable } from "./lib/storage";
 import { CONTEXT_CHAR_LIMIT, historyChars } from "./lib/context";
 import { SHARE_HASH, decodeShare, type SharedChat } from "./lib/share";
 import { chatToMarkdown, downloadFile, slugify, truncate, uid } from "./lib/utils";
+
+const SettingsDialog = lazy(async () => {
+  const module = await import("./components/Settings");
+  return { default: module.Settings };
+});
+
+const ShareDialog = lazy(async () => {
+  const module = await import("./components/ShareDialog");
+  return { default: module.ShareDialog };
+});
 
 interface ToastState extends ToastData {
   deletedChat?: Chat;
@@ -51,12 +67,16 @@ export default function App() {
       return { message };
     });
   }, []);
-  const { streamingId, searchingId, start, stop } = useChatStream(setState, notify);
+  const { streamingId, searchingId, stalled, start, stop } = useChatStream(setState, notify);
   const [draft, setDraft] = useState("");
   const [files, setFiles] = useState<Attachment[]>([]);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsTab, setSettingsTab] = useState<SettingsTab>("general");
   const [shareChatId, setShareChatId] = useState<string | null>(null);
+  const [dropActive, setDropActive] = useState(false);
+  const [modelMenuSignal, setModelMenuSignal] = useState(0);
+  const [renamingSignal, setRenamingSignal] = useState(0);
   const [shared, setShared] = useState<{ status: "idle" | "loading" | "ready" | "invalid"; chat?: SharedChat }>({
     status: "idle",
   });
@@ -69,6 +89,8 @@ export default function App() {
   const wasSidebarOpen = useRef(false);
   const previousStreamingRef = useRef<string | null>(null);
   const lastStreamChatRef = useRef<string | null>(null);
+  const attachmentsRef = useRef<Attachment[]>(files);
+  attachmentsRef.current = files;
 
   const activeChat = useMemo(
     () => state.chats.find((chat) => chat.id === state.activeId) ?? null,
@@ -180,9 +202,197 @@ export default function App() {
     };
   }, []);
 
-  function openSettings() {
+  function openSettings(tab: SettingsTab | unknown = "general") {
     setSidebarOpen(false);
+    setSettingsTab(typeof tab === "string" ? (tab as SettingsTab) : "general");
     setSettingsOpen(true);
+  }
+
+  /** Reads, limits and stores dropped, pasted or picked files. */
+  const addFiles = useCallback(
+    async (incoming: File[]) => {
+      if (incoming.length === 0) return;
+      const room = MAX_ATTACHMENTS - attachmentsRef.current.length;
+      if (room <= 0) {
+        notify(
+          `This message already has ${MAX_ATTACHMENTS} files. Remove one to attach another.`,
+        );
+        return;
+      }
+
+      const accepted: Attachment[] = [];
+      const errors: string[] = [];
+      for (const file of incoming.slice(0, room)) {
+        try {
+          accepted.push(await readAttachment(file));
+        } catch (error) {
+          errors.push(error instanceof Error ? error.message : `Couldn’t read ${file.name}.`);
+        }
+      }
+
+      if (incoming.length > room) {
+        errors.push(
+          `Only ${room} more ${room === 1 ? "file fits" : "files fit"} here — the limit is ${MAX_ATTACHMENTS} per message.`,
+        );
+      }
+      if (errors.length > 0) {
+        notify(errors.length === 1 ? errors[0] : `${errors[0]} ${errors.length - 1} more file(s) were skipped.`);
+      }
+      if (accepted.length > 0) {
+        setFiles((current) => [...current, ...accepted].slice(0, MAX_ATTACHMENTS));
+      }
+    },
+    [notify],
+  );
+
+  function removeAttachment(id: string) {
+    setFiles((current) => current.filter((attachment) => attachment.id !== id));
+  }
+
+  // Dropping anywhere over the app attaches the files, not only over the box.
+  useEffect(() => {
+    let depth = 0;
+    const carriesFiles = (event: DragEvent) =>
+      Array.from(event.dataTransfer?.types ?? []).includes("Files");
+
+    const onEnter = (event: DragEvent) => {
+      if (!carriesFiles(event)) return;
+      event.preventDefault();
+      depth += 1;
+      setDropActive(true);
+    };
+    const onOver = (event: DragEvent) => {
+      if (!carriesFiles(event)) return;
+      event.preventDefault();
+      if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
+    };
+    const onLeave = (event: DragEvent) => {
+      if (!carriesFiles(event)) return;
+      depth = Math.max(0, depth - 1);
+      if (depth === 0) setDropActive(false);
+    };
+    const onDrop = (event: DragEvent) => {
+      if (!carriesFiles(event)) return;
+      event.preventDefault();
+      depth = 0;
+      setDropActive(false);
+      void addFiles(Array.from(event.dataTransfer?.files ?? []));
+    };
+    const onDragEnd = () => {
+      depth = 0;
+      setDropActive(false);
+    };
+
+    window.addEventListener("dragenter", onEnter);
+    window.addEventListener("dragover", onOver);
+    window.addEventListener("dragleave", onLeave);
+    window.addEventListener("drop", onDrop);
+    window.addEventListener("dragend", onDragEnd);
+    return () => {
+      window.removeEventListener("dragenter", onEnter);
+      window.removeEventListener("dragover", onOver);
+      window.removeEventListener("dragleave", onLeave);
+      window.removeEventListener("drop", onDrop);
+      window.removeEventListener("dragend", onDragEnd);
+    };
+  }, [addFiles]);
+
+  async function historyFor(messages: Message[]): Promise<ChatTurn[]> {
+    const turns: ChatTurn[] = messages
+      .filter((message) => message.content.trim())
+      .map(({ id, role, content, attachments }) => ({
+        id,
+        role,
+        content,
+        attachments: attachments?.filter((attachment) => attachment.kind === "image"),
+      }));
+    return hydrateTurns(turns);
+  }
+
+  /** Fills in image bytes stored in IndexedDB after a reload. */
+  async function rehydrate(messageId: string) {
+    const chat = state.chats.find((item) => item.messages.some((message) => message.id === messageId));
+    const target = chat?.messages.find((message) => message.id === messageId);
+    const attachments = target?.attachments;
+    if (!attachments || attachments.length === 0) return;
+    const hydrated = await hydrateTurns([
+      { role: "user", content: "placeholder", attachments },
+    ]);
+    const next = hydrated[0]?.attachments;
+    if (!next) return;
+    setState((previous) => ({
+      ...previous,
+      chats: previous.chats.map((item) =>
+        item.id === chat?.id
+          ? {
+              ...item,
+              messages: item.messages.map((message) =>
+                message.id === messageId ? { ...message, attachments: next } : message,
+              ),
+            }
+          : item,
+      ),
+    }));
+  }
+
+  function clearConversation() {
+    if (!activeChat) {
+      notify("Open a chat to clear it.");
+      return;
+    }
+    const chatId = activeChat.id;
+    const snapshot = activeChat.messages;
+    stop();
+    setState((previous) => ({
+      ...previous,
+      chats: previous.chats.map((chat) => (chat.id === chatId ? { ...chat, messages: [] } : chat)),
+    }));
+    setToast({
+      message: "Conversation cleared. The chat is still here.",
+      undo: () => {
+        setState((previous) => ({
+          ...previous,
+          chats: previous.chats.map((chat) => (chat.id === chatId ? { ...chat, messages: snapshot } : chat)),
+        }));
+        setToast(null);
+      },
+    });
+  }
+
+  function handleSlash(command: SlashId) {
+    switch (command) {
+      case "new":
+        newChat();
+        return;
+      case "clear":
+        clearConversation();
+        return;
+      case "rename":
+        if (!activeChat) {
+          notify("Open a chat to rename it.");
+          return;
+        }
+        setRenamingSignal((value) => value + 1);
+        return;
+      case "export":
+        if (!activeChat) {
+          notify("Open a chat to export it.");
+          return;
+        }
+        exportChatById(activeChat.id);
+        return;
+      case "model":
+        setModelMenuSignal((value) => value + 1);
+        return;
+      case "settings":
+        openSettings("general");
+        return;
+      case "theme":
+        updateSettings({ theme: state.settings.theme === "dark" ? "light" : "dark" });
+        return;
+      default:
+        notify("That command isn’t available here.");
+    }
   }
 
   function askForNotifications() {
@@ -245,6 +455,7 @@ export default function App() {
       };
     });
 
+    void saveAttachmentPayloads(files);
     setDraft("");
     setFiles([]);
     setSidebarOpen(false);
@@ -305,6 +516,9 @@ export default function App() {
         activeId: previous.activeId === id ? next : previous.activeId,
       };
     });
+    void deleteAttachmentPayloads(
+      removed.messages.flatMap((message) => message.attachments?.map((attachment) => attachment.id) ?? []),
+    );
     setToast({ message: "Chat deleted", deletedChat: snapshot });
     if (state.activeId === id && !sidebarOpen) {
       window.setTimeout(() => textareaRef.current?.focus(), 0);
@@ -385,22 +599,32 @@ export default function App() {
     }));
   }
 
-  function regenerate(messageId: string) {
+  async function regenerate(messageId: string) {
     if (!activeChat || streamingId) return;
     const index = activeChat.messages.findIndex((message) => message.id === messageId);
     if (index < 0) return;
 
-    const history: ChatTurn[] = activeChat.messages
-      .slice(0, index)
-      .map(({ id, role, content, attachments }) => ({
-        id,
-        role,
-        content,
-        attachments: attachments?.filter((attachment) => attachment.kind === "image"),
-      }))
-      .filter((turn) => turn.content.trim());
+    const history = await historyFor(activeChat.messages.slice(0, index));
     if (!history.some((turn) => turn.role === "user")) return;
 
+    void start({
+      chatId: activeChat.id,
+      history,
+      personality: state.prefs.personality,
+      modelId: state.prefs.model,
+      settings: state.settings,
+      webSearch: state.prefs.webSearch,
+      replaceId: messageId,
+    });
+  }
+
+  /** Retries any failed reply in place, not only the last one. */
+  async function retryReply(messageId: string) {
+    if (!activeChat || streamingId) return;
+    const index = activeChat.messages.findIndex((message) => message.id === messageId);
+    if (index < 0) return;
+    const history = await historyFor(activeChat.messages.slice(0, index));
+    if (!history.some((turn) => turn.role === "user")) return;
     void start({
       chatId: activeChat.id,
       history,
@@ -445,6 +669,7 @@ export default function App() {
     const chatId = activeChat.id;
     const before = activeChat.messages.slice(0, index);
     const snapshot = activeChat.messages;
+    void rehydrate(messageId);
     const edited: Message = {
       ...target,
       content,
@@ -565,6 +790,7 @@ export default function App() {
 
   function clearChats() {
     stop();
+    void clearAttachmentPayloads();
     setState({
       version: 3,
       chats: [],
@@ -642,6 +868,21 @@ export default function App() {
 
   return (
     <div className={`app${activeChat ? " is-chatting" : ""}`}>
+      <a className="skip-link" href="#main-content">
+        Skip to conversation
+      </a>
+
+      {dropActive ? (
+        <div className="drop-overlay" aria-hidden="true">
+          <div className="drop-card">
+            <strong>Drop to attach</strong>
+            <span>
+              Images to 4 MB, text and code to 512 KB. {MAX_ATTACHMENTS} files per message.
+            </span>
+          </div>
+        </div>
+      ) : null}
+
       <Sidebar
         chats={state.chats}
         activeId={state.activeId}
@@ -655,7 +896,7 @@ export default function App() {
         onTogglePin={togglePin}
         onShare={openShare}
         onExport={exportChatById}
-        onOpenSettings={openSettings}
+        onOpenSettings={() => openSettings("general")}
         onClose={() => setSidebarOpen(false)}
       />
 
@@ -669,7 +910,9 @@ export default function App() {
       ) : null}
 
       <main
+        id="main-content"
         className="main"
+        tabIndex={-1}
         inert={isMobile && sidebarOpen}
         aria-hidden={isMobile && sidebarOpen ? true : undefined}
       >
@@ -701,6 +944,10 @@ export default function App() {
               onExport={exportChat}
               onDelete={() => deleteChat(activeChat.id)}
               onNotify={notify}
+              onRetry={(messageId) => void retryReply(messageId)}
+              onRename={(title) => renameChat(activeChat.id, title)}
+              renamingSignal={renamingSignal}
+              stalled={stalled}
             />
           ) : (
             <div className="hero-scroll">
@@ -742,8 +989,12 @@ export default function App() {
               computerAccess={state.settings.computerAccess}
               onComputerAccessChange={setComputerAccess}
               attachments={files}
-              onAttachmentsChange={setFiles}
-              onOpenSettings={openSettings}
+              onAddFiles={(incoming) => void addFiles(incoming)}
+              onRemoveAttachment={removeAttachment}
+              onOpenSettings={() => openSettings("general")}
+              onSlash={handleSlash}
+              modelMenuSignal={modelMenuSignal}
+              dropActive={dropActive}
               textareaRef={textareaRef}
             />
             {contextChars > CONTEXT_CHAR_LIMIT * 0.7 ? (
@@ -763,24 +1014,31 @@ export default function App() {
         </div>
       </main>
 
-      {shareChat ? (
-        <ShareDialog chat={shareChat} onClose={() => setShareChatId(null)} onNotify={notify} />
-      ) : null}
+      <Suspense fallback={null}>
+        {shareChat ? (
+          <ShareDialog chat={shareChat} onClose={() => setShareChatId(null)} onNotify={notify} />
+        ) : null}
+      </Suspense>
 
-      <SettingsDialog
-        open={settingsOpen}
-        onClose={() => setSettingsOpen(false)}
-        modelId={state.prefs.model}
-        onModelChange={setModel}
-        chatCount={state.chats.length}
-        onClearChats={clearChats}
-        storageOk={storageOk}
-        onNotify={notify}
-        settings={state.settings}
-        onSettingsChange={updateSettings}
-        onExportData={exportAllData}
-        onImportData={importData}
-      />
+      <Suspense fallback={null}>
+        <SettingsDialog
+          open={settingsOpen}
+          onClose={() => setSettingsOpen(false)}
+          tab={settingsTab}
+          onTabChange={setSettingsTab}
+          modelId={state.prefs.model}
+          onModelChange={setModel}
+          chatCount={state.chats.length}
+          activity={state.activity}
+          onClearChats={clearChats}
+          storageOk={storageOk}
+          onNotify={notify}
+          settings={state.settings}
+          onSettingsChange={updateSettings}
+          onExportData={exportAllData}
+          onImportData={importData}
+        />
+      </Suspense>
 
       {toast ? (
         <Toast
