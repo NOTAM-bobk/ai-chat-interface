@@ -3,6 +3,7 @@ import type { AccentId, ModelOption, Settings, Theme } from "../types";
 import { ACCENTS, MODELS, WIDTHS } from "../types";
 import { COMPUTER_RUNS_PER_HOUR, COMPUTER_STEPS_PER_REPLY, computerBudget } from "../lib/computer";
 import { loadPuter, type PuterUser } from "../lib/puter";
+import { backendHost, refreshBackend } from "../lib/backend";
 import { recentDays, streakDays } from "../lib/activity";
 import { isRovingKey, nextIndex } from "../lib/tabs";
 import {
@@ -171,16 +172,12 @@ export function Settings({
         });
       });
 
-    fetch("/api/health")
-      .then((response) => (response.ok ? response.json() : Promise.reject(new Error("bad status"))))
-      .then((data: { groq?: boolean; search?: string }) => {
-        if (cancelled) return;
-        setGroq(data.groq ? "configured" : "missing");
-        setSearch(data.search === "tavily" ? "tavily" : "keyless");
-      })
-      .catch(() => {
-        if (!cancelled) setGroq("unreachable");
-      });
+    // Re-probe on every open so a newly added secret or host shows up immediately.
+    refreshBackend().then((backend) => {
+      if (cancelled) return;
+      setGroq(backend.available ? (backend.groq ? "configured" : "missing") : "unreachable");
+      setSearch(backend.search);
+    });
 
     return () => {
       cancelled = true;
@@ -258,11 +255,12 @@ export function Settings({
       if (groq === "configured") return { label: "Ready now", tone: "ready" };
       if (groq === "checking") return { label: "Checking server", tone: "off" };
       if (groq === "missing") return { label: "Needs GROQ_API_KEY", tone: "needs" };
-      return { label: "Needs the Worker", tone: "needs" };
+      return { label: "Needs the /api backend", tone: "needs" };
     }
     return settings.geminiKey ? { label: "Key saved", tone: "ready" } : { label: "Add your key", tone: "needs" };
   }
 
+  const host = backendHost();
   const streak = streakDays(activity);
   const days = recentDays(activity, 14);
   const activeDays = days.filter((day) => day.active).length;
@@ -367,13 +365,15 @@ export function Settings({
                 <div className="pref-sub">
                   <p className="settings-label">Server checks</p>
                   <p className="settings-note">
-                    {groq === "checking" ? "Checking this deployment…" : null}
+                    {groq === "checking" ? `Checking the backend on ${host}…` : null}
                     {groq === "configured"
-                      ? "Groq key is set on the Worker. Requests never carry it through the browser."
+                      ? `Groq key is set on the backend at ${host}. Requests never carry it through the browser.`
                       : null}
-                    {groq === "missing" ? "No GROQ_API_KEY on the Worker. Groq models stay disabled until it is added." : null}
+                    {groq === "missing"
+                      ? `No GROQ_API_KEY on the backend at ${host}. Groq models stay disabled until you add it.`
+                      : null}
                     {groq === "unreachable"
-                      ? "The API route isn’t available here. Run npm run dev:worker, or use Puter."
+                      ? `No /api backend on ${host}. Groq and web search need the Worker; Puter and Gemini work without one.`
                       : null}
                   </p>
                   <p className="settings-note">
