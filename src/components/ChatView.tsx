@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Feedback, Chat, Message } from "../types";
 import { modelName } from "../types";
 import { formatClock, formatFullDate } from "../lib/dates";
@@ -15,8 +15,13 @@ import {
 } from "./icons";
 import { ArrowDownIcon, PinIcon, ThumbsDownIcon, ThumbsUpIcon } from "./transcriptIcons";
 import { RichText } from "./RichText";
-import { ShareDialog } from "./ShareDialog";
 import { ActionMenu } from "./ActionMenu";
+import { countdownLabel, retryHint, shouldAutoRetry } from "../lib/retry";
+const ShareDialog = lazy(async () => {
+  const module = await import("./ShareDialog");
+  return { default: module.ShareDialog };
+});
+
 import "../transcript.css";
 import "../panels.css";
 
@@ -32,10 +37,74 @@ interface ChatViewProps {
   onExport: () => void;
   onDelete: () => void;
   onNotify: (message: string) => void;
+  onRetry: (messageId: string) => void;
+  onRename: (title: string) => void;
+  /** Bumped by `/rename` to open the title field. */
+  renamingSignal: number;
+  /** The provider has sent nothing for a while. */
+  stalled: boolean;
 }
 
 /** How close to the bottom counts as “following along”. */
 const STICK_PX = 80;
+
+/**
+ * A failed reply retries itself with backoff while the provider is rate limited,
+ * counting down in place, then hands control back to the reader.
+ */
+function RetryNotice({
+  message,
+  streaming,
+  onRetry,
+}: {
+  message: Message;
+  streaming: boolean;
+  onRetry: (messageId: string) => void;
+}) {
+  const retryAt = message.retryAt ?? 0;
+  const attempt = message.retryAttempt ?? 0;
+  const auto = retryAt > 0 && shouldAutoRetry(attempt);
+  const [left, setLeft] = useState(() =>
+    retryAt ? Math.max(0, Math.ceil((retryAt - Date.now()) / 1000)) : 0,
+  );
+  const firedRef = useRef(0);
+
+  useEffect(() => {
+    if (!retryAt) {
+      setLeft(0);
+      return;
+    }
+    const tick = () => setLeft(Math.max(0, Math.ceil((retryAt - Date.now()) / 1000)));
+    tick();
+    const timer = window.setInterval(tick, 250);
+    return () => window.clearInterval(timer);
+  }, [retryAt]);
+
+  useEffect(() => {
+    if (!auto || left > 0 || streaming) return;
+    if (firedRef.current === retryAt) return;
+    firedRef.current = retryAt;
+    onRetry(message.id);
+  }, [auto, left, retryAt, streaming, onRetry, message.id]);
+
+  return (
+    <div className="reply-retry">
+      <p className="reply-error">{message.error}</p>
+      <p className="reply-retry-hint">{retryHint(retryAt > 0)}</p>
+      <div className="reply-retry-actions">
+        <button
+          type="button"
+          className="btn btn--sm"
+          onClick={() => onRetry(message.id)}
+          disabled={left > 0 || streaming}
+        >
+          {left > 0 ? countdownLabel(left) : "Retry"}
+        </button>
+        {auto && left === 0 ? <span className="retry-auto">Sending again…</span> : null}
+      </div>
+    </div>
+  );
+}
 
 export function ChatView({
   chat,
@@ -49,18 +118,60 @@ export function ChatView({
   onExport,
   onDelete,
   onNotify,
+  onRetry,
+  onRename,
+  renamingSignal,
+  stalled,
 }: ChatViewProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const stickRef = useRef(true);
   const userCountRef = useRef(chat.messages.filter((message) => message.role === "user").length);
   const copyTimerRef = useRef<number | null>(null);
   const editRef = useRef<HTMLTextAreaElement>(null);
+  const renameRef = useRef<HTMLInputElement>(null);
+  const renameButtonRef = useRef<HTMLButtonElement>(null);
+  const skipRenameBlurRef = useRef(false);
 
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [shareOpen, setShareOpen] = useState(false);
   const [showJump, setShowJump] = useState(false);
   const [editing, setEditing] = useState<{ id: string; text: string } | null>(null);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const [renaming, setRenaming] = useState(false);
+  const [titleDraft, setTitleDraft] = useState(chat.title);
+
+  useEffect(() => {
+    if (renamingSignal > 0) {
+      skipRenameBlurRef.current = false;
+      setTitleDraft(chat.title);
+      setRenaming(true);
+    }
+  }, [renamingSignal, chat.title]);
+
+  useEffect(() => {
+    if (!renaming) return;
+    const node = renameRef.current;
+    node?.focus();
+    node?.select();
+  }, [renaming]);
+
+  function commitRename() {
+    if (skipRenameBlurRef.current) {
+      skipRenameBlurRef.current = false;
+      return;
+    }
+    const next = titleDraft.trim();
+    setRenaming(false);
+    if (next && next !== chat.title) onRename(next.slice(0, 120));
+    window.requestAnimationFrame(() => renameButtonRef.current?.focus());
+  }
+
+  function cancelRename() {
+    skipRenameBlurRef.current = true;
+    setRenaming(false);
+    setTitleDraft(chat.title);
+    window.requestAnimationFrame(() => renameButtonRef.current?.focus());
+  }
 
   function handleScroll() {
     const element = scrollRef.current;
@@ -182,10 +293,55 @@ export function ChatView({
     <section className="chat-view" aria-label="Conversation">
       <header className="chat-head">
         <div className="chat-head-text">
-          <h1 title={chat.title}>{chat.title}</h1>
+          {renaming ? (
+            <form
+              className="chat-rename"
+              onSubmit={(event) => {
+                event.preventDefault();
+                commitRename();
+              }}
+            >
+              <label className="sr-only" htmlFor="chat-title">
+                Chat title
+              </label>
+              <input
+                id="chat-title"
+                ref={renameRef}
+                value={titleDraft}
+                maxLength={120}
+                onChange={(event) => setTitleDraft(event.target.value)}
+                onBlur={commitRename}
+                onKeyDown={(event) => {
+                  if (event.key === "Escape") {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    cancelRename();
+                  }
+                }}
+              />
+              <span className="chat-rename-hint">Enter to save · Esc to cancel</span>
+            </form>
+          ) : (
+            <h1 title={chat.title}>
+              <button
+                ref={renameButtonRef}
+                type="button"
+                className="chat-title-btn"
+                onClick={() => {
+                  skipRenameBlurRef.current = false;
+                  setTitleDraft(chat.title);
+                  setRenaming(true);
+                }}
+                aria-label={`Rename chat: ${chat.title}`}
+              >
+                {chat.title}
+              </button>
+            </h1>
+          )}
           <p>
             {chat.messages.length} {chat.messages.length === 1 ? "message" : "messages"} ·{" "}
             {modelName(modelId)}
+            {stalled ? <span className="chat-stalled"> · waiting for the provider</span> : null}
           </p>
         </div>
         <div className="chat-head-actions">
@@ -347,7 +503,13 @@ export function ChatView({
                               </ol>
                             </div>
                           ) : null}
-                          {message.error ? <p className="reply-error">{message.error}</p> : null}
+                          {message.error ? (
+                            <RetryNotice
+                              message={message}
+                              streaming={streamingId !== null}
+                              onRetry={onRetry}
+                            />
+                          ) : null}
                           {!message.content && !message.error && !isStreaming && !isSearching ? (
                             <p className="reply-stopped">Reply stopped.</p>
                           ) : null}
@@ -459,9 +621,11 @@ export function ChatView({
         </button>
       ) : null}
 
-      {shareOpen ? (
-        <ShareDialog chat={chat} onClose={() => setShareOpen(false)} onNotify={onNotify} />
-      ) : null}
+      <Suspense fallback={null}>
+        {shareOpen ? (
+          <ShareDialog chat={chat} onClose={() => setShareOpen(false)} onNotify={onNotify} />
+        ) : null}
+      </Suspense>
     </section>
   );
 }
