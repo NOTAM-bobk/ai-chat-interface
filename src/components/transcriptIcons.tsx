@@ -34,6 +34,29 @@ export function ThumbsDownIcon({ className }: IconProps) {
   );
 }
 
+export function PinIcon({ className, filled = false }: IconProps & { filled?: boolean }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+      <path
+        d="M9 4h6l-.8 5.2 3.3 3.3H6.5l3.3-3.3L9 4Z"
+        {...stroke}
+        fill={filled ? "currentColor" : "none"}
+        fillOpacity={filled ? 0.18 : 0}
+      />
+      <path d="M12 12.5V21" {...stroke} />
+    </svg>
+  );
+}
+
+export function LinkIcon({ className }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+      <path d="M10.2 13.8a3.6 3.6 0 0 0 5.1 0l3-3a3.6 3.6 0 0 0-5.1-5.1l-1.4 1.4" {...stroke} />
+      <path d="M13.8 10.2a3.6 3.6 0 0 0-5.1 0l-3 3a3.6 3.6 0 0 0 5.1 5.1l1.4-1.4" {...stroke} />
+    </svg>
+  );
+}
+
 export function ArrowDownIcon({ className }: IconProps) {
   return (
     <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
