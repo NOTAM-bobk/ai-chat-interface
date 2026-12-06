@@ -88,6 +88,11 @@ function sanitizeMessages(value: unknown): Message[] {
       feedback: item.feedback === "up" || item.feedback === "down" ? item.feedback : undefined,
       attachments: sanitizeAttachments(item.attachments),
       sources: sanitizeSources(item.sources),
+      contextFrom: typeof item.contextFrom === "string" && item.contextFrom ? item.contextFrom : undefined,
+      contextDropped:
+        typeof item.contextDropped === "number" && item.contextDropped > 0
+          ? Math.floor(item.contextDropped)
+          : undefined,
     });
   }
   return messages;
@@ -107,6 +112,11 @@ function sanitizeChats(value: unknown): Chat[] {
       createdAt,
       updatedAt: typeof item.updatedAt === "number" ? item.updatedAt : messages[messages.length - 1].createdAt,
       messages,
+      pinned: item.pinned === true ? true : undefined,
+      pinnedAt:
+        item.pinned === true && typeof item.pinnedAt === "number" && Number.isFinite(item.pinnedAt)
+          ? item.pinnedAt
+          : undefined,
     });
   }
   return chats.sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 300);
@@ -224,11 +234,13 @@ export function parseState(raw: string): PersistedState | null {
   }
 }
 
-export function saveState(state: PersistedState): void {
+/** Returns false when the browser refused the write (quota, private mode). */
+export function saveState(state: PersistedState): boolean {
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    return true;
   } catch {
-    /* storage full or blocked */
+    return false;
   }
 }
 
