@@ -11,6 +11,7 @@ import {
   takeComputerRun,
 } from "../lib/computer";
 import { SearchUnavailableError, searchPrompt, searchWeb } from "../lib/search";
+import { selectContext } from "../lib/context";
 import { uid } from "../lib/utils";
 
 interface StartOptions {
@@ -149,6 +150,14 @@ export function useChatStream(
     bufferRef.current = "";
     currentRef.current = { chatId, messageId };
 
+    // Older turns that no longer fit the provider budget are left out here, and
+    // the reply records where the cut happened so the transcript can say so.
+    const selection = selectContext(history);
+    const contextFields =
+      selection.dropped > 0
+        ? { contextFrom: selection.fromId ?? undefined, contextDropped: selection.dropped }
+        : { contextFrom: undefined, contextDropped: undefined };
+
     patchChat(chatId, (chat) => {
       if (replaceId) {
         return {
@@ -164,12 +173,20 @@ export function useChatStream(
                   pending: true,
                   error: undefined,
                   sources: undefined,
+                  ...contextFields,
                 }
               : message,
           ),
         };
       }
-      const message: Message = { id: messageId, role: "assistant", content: "", createdAt, pending: true };
+      const message: Message = {
+        id: messageId,
+        role: "assistant",
+        content: "",
+        createdAt,
+        pending: true,
+        ...contextFields,
+      };
       return { ...chat, updatedAt: createdAt, messages: [...chat.messages, message] };
     });
 
@@ -179,7 +196,7 @@ export function useChatStream(
     timerRef.current = window.setInterval(flush, FLUSH_MS);
 
     let searchContext = "";
-    const question = [...history].reverse().find((turn) => turn.role === "user");
+    const question = [...selection.turns].reverse().find((turn) => turn.role === "user");
 
     if (webSearch && question) {
       setSearchingId(messageId);
@@ -214,7 +231,7 @@ export function useChatStream(
 
     try {
       const tools = settings.computerAccess;
-      let turns = history;
+      let turns = selection.turns;
       let steps = 0;
 
       while (true) {
