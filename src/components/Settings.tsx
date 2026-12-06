@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import type { AccentId, Settings, Theme } from "../types";
+import type { AccentId, ModelOption, Settings, Theme } from "../types";
 import { ACCENTS, MODELS, WIDTHS } from "../types";
 import { COMPUTER_RUNS_PER_HOUR, COMPUTER_STEPS_PER_REPLY, computerBudget } from "../lib/computer";
 import { loadPuter, type PuterUser } from "../lib/puter";
+import { recentDays, streakDays } from "../lib/activity";
+import { isRovingKey, nextIndex } from "../lib/tabs";
 import {
-  BellIcon,
   CheckIcon,
   CloseIcon,
   DatabaseIcon,
@@ -12,7 +13,6 @@ import {
   EyeIcon,
   EyeOffIcon,
   GearIcon,
-  KeyIcon,
   PaletteIcon,
   PromptIcon,
   SparkIcon,
@@ -27,14 +27,12 @@ type AccountState =
 
 type GroqState = "checking" | "configured" | "missing" | "unreachable";
 
-type SectionId = "ai" | "keys" | "appearance" | "prompt" | "notifications" | "data";
+export type SettingsTab = "general" | "appearance" | "models" | "data";
 
-const SECTIONS: { id: SectionId; label: string; icon: ReactNode }[] = [
-  { id: "ai", label: "AI provider", icon: <SparkIcon /> },
-  { id: "keys", label: "API keys", icon: <KeyIcon /> },
+const TABS: { id: SettingsTab; label: string; icon: ReactNode }[] = [
+  { id: "general", label: "General", icon: <PromptIcon /> },
   { id: "appearance", label: "Appearance", icon: <PaletteIcon /> },
-  { id: "prompt", label: "System prompt", icon: <PromptIcon /> },
-  { id: "notifications", label: "Notifications", icon: <BellIcon /> },
+  { id: "models", label: "Models", icon: <SparkIcon /> },
   { id: "data", label: "Data", icon: <DatabaseIcon /> },
 ];
 
@@ -48,9 +46,12 @@ const SWATCH: Record<AccentId, string> = {
 interface SettingsProps {
   open: boolean;
   onClose: () => void;
+  tab: SettingsTab;
+  onTabChange: (tab: SettingsTab) => void;
   modelId: string;
   onModelChange: (modelId: string) => void;
   chatCount: number;
+  activity: string[];
   onClearChats: () => void;
   storageOk: boolean;
   onNotify: (message: string) => void;
@@ -113,9 +114,12 @@ function permissionLabel(): string {
 export function Settings({
   open,
   onClose,
+  tab,
+  onTabChange,
   modelId,
   onModelChange,
   chatCount,
+  activity,
   onClearChats,
   storageOk,
   onNotify,
@@ -126,7 +130,7 @@ export function Settings({
 }: SettingsProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
-  const [section, setSection] = useState<SectionId>("ai");
+  const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const [account, setAccount] = useState<AccountState>({ status: "loading" });
   const [groq, setGroq] = useState<GroqState>("checking");
   const [search, setSearch] = useState<"tavily" | "keyless">("keyless");
@@ -231,8 +235,37 @@ export function Settings({
     else onNotify("Notification permission wasn’t granted.");
   }
 
+  function onTabKeyDown(event: React.KeyboardEvent<HTMLButtonElement>, index: number) {
+    if (!isRovingKey(event.key, "horizontal")) return;
+    event.preventDefault();
+    const next = nextIndex(index, event.key, TABS.length, "horizontal");
+    const target = TABS[next];
+    if (!target) return;
+    onTabChange(target.id);
+    tabRefs.current[next]?.focus();
+  }
+
   const accountName =
     account.status === "signed-in" ? account.user?.username || account.user?.email || "Puter account" : "";
+
+  function modelReadiness(option: ModelOption): { label: string; tone: "ready" | "needs" | "off" } {
+    if (option.provider === "puter") {
+      if (account.status === "signed-in") return { label: "Ready now", tone: "ready" };
+      if (account.status === "loading") return { label: "Checking sign-in", tone: "off" };
+      return { label: "Sign in on first send", tone: "needs" };
+    }
+    if (option.provider === "groq") {
+      if (groq === "configured") return { label: "Ready now", tone: "ready" };
+      if (groq === "checking") return { label: "Checking server", tone: "off" };
+      if (groq === "missing") return { label: "Needs GROQ_API_KEY", tone: "needs" };
+      return { label: "Needs the Worker", tone: "needs" };
+    }
+    return settings.geminiKey ? { label: "Key saved", tone: "ready" } : { label: "Add your key", tone: "needs" };
+  }
+
+  const streak = streakDays(activity);
+  const days = recentDays(activity, 14);
+  const activeDays = days.filter((day) => day.active).length;
 
   return (
     <dialog
@@ -256,14 +289,23 @@ export function Settings({
         </header>
 
         <div className="settings-layout">
-          <nav className="settings-nav" aria-label="Settings sections">
-            {SECTIONS.map((item) => (
+          <div className="settings-nav" role="tablist" aria-label="Settings" aria-orientation="horizontal">
+            {TABS.map((item, index) => (
               <button
                 key={item.id}
+                ref={(node) => {
+                  tabRefs.current[index] = node;
+                }}
                 type="button"
-                className={`settings-nav-btn${section === item.id ? " is-active" : ""}`}
-                aria-current={section === item.id ? "page" : undefined}
-                onClick={() => setSection(item.id)}
+                role="tab"
+                id={`settings-tab-${item.id}`}
+                aria-selected={tab === item.id}
+                aria-controls={`settings-panel-${item.id}`}
+                aria-label={item.label}
+                tabIndex={tab === item.id ? 0 : -1}
+                className={`settings-nav-btn${tab === item.id ? " is-active" : ""}`}
+                onClick={() => onTabChange(item.id)}
+                onKeyDown={(event) => onTabKeyDown(event, index)}
               >
                 <span className="settings-nav-icon" aria-hidden="true">
                   {item.icon}
@@ -271,40 +313,21 @@ export function Settings({
                 <span>{item.label}</span>
               </button>
             ))}
-          </nav>
+          </div>
 
-          <div className="settings-panel">
-
-            {section === "ai" ? (
-              <section className="settings-section" aria-label="AI provider">
-                <p className="settings-label">Model</p>
+          <div
+            className="settings-panel"
+            role="tabpanel"
+            id={`settings-panel-${tab}`}
+            aria-labelledby={`settings-tab-${tab}`}
+            tabIndex={0}
+          >
+            {tab === "general" ? (
+              <section className="settings-section" aria-label="General">
+                <p className="settings-label">General</p>
                 <p className="settings-note">
-                  Pick the model here or from the message bar. Puter needs no key; Groq and Gemini are optional.
+                  Who answers, what they may use, and how you’re told when a reply lands.
                 </p>
-                {MODELS.map((option) => (
-                  <label
-                    key={option.id}
-                    className={`setting-option${modelId === option.id ? " is-active" : ""}`}
-                  >
-                    <input
-                      type="radio"
-                      name="model"
-                      value={option.id}
-                      checked={modelId === option.id}
-                      onChange={() => onModelChange(option.id)}
-                    />
-                    <span className="setting-copy">
-                      <span className="setting-name">
-                        {option.name}
-                        {option.badge ? <span className="badge">{option.badge}</span> : null}
-                        {option.provider === "gemini" && settings.geminiKey ? (
-                          <span className="badge">Key saved</span>
-                        ) : null}
-                      </span>
-                      <span className="setting-desc">{option.detail}</span>
-                    </span>
-                  </label>
-                ))}
 
                 <div className="pref-sub">
                   <p className="settings-label">Puter account</p>
@@ -342,32 +365,28 @@ export function Settings({
                 </div>
 
                 <div className="pref-sub">
-                  <p className="settings-label">Groq</p>
+                  <p className="settings-label">Server checks</p>
                   <p className="settings-note">
                     {groq === "checking" ? "Checking this deployment…" : null}
                     {groq === "configured"
-                      ? "GROQ_API_KEY is set. Requests go through the Cloudflare Worker, so the key never reaches the browser."
+                      ? "Groq key is set on the Worker. Requests never carry it through the browser."
                       : null}
-                    {groq === "missing" ? "No GROQ_API_KEY secret yet. Add it to the Worker in Cloudflare, then redeploy." : null}
+                    {groq === "missing" ? "No GROQ_API_KEY on the Worker. Groq models stay disabled until it is added." : null}
                     {groq === "unreachable"
-                      ? "The API route isn’t available here. Groq needs the Cloudflare Worker: deploy it, or run npm run dev:worker locally."
+                      ? "The API route isn’t available here. Run npm run dev:worker, or use Puter."
                       : null}
                   </p>
-                </div>
-
-                <div className="pref-sub">
-                  <p className="settings-label">Web search</p>
                   <p className="settings-note">
                     {search === "tavily"
-                      ? "Tavily is connected on this deployment. Searches run server-side and replies cite their sources."
-                      : "No TAVILY_API_KEY set, so the keyless lookup (DuckDuckGo answers + Wikipedia) is used. Add a Tavily key to the Worker for full web results."}
+                      ? "Web search: Tavily, server-side, with cited sources."
+                      : "Web search: keyless lookup (DuckDuckGo answers + Wikipedia). Add TAVILY_API_KEY for full results."}
                   </p>
                 </div>
 
                 <div className="pref-sub">
                   <Row
                     title="Computer access"
-                    description={`Runs short JavaScript in a sandboxed worker thread on this device. ${COMPUTER_STEPS_PER_REPLY} runs per reply, ${COMPUTER_RUNS_PER_HOUR} an hour, 3s each, no network. ${computerBudget().used} used this hour.`}
+                    description={`Runs short JavaScript in a sandbox on this device: ${COMPUTER_STEPS_PER_REPLY} runs per reply, ${COMPUTER_RUNS_PER_HOUR} an hour, 3s each, no network. ${computerBudget().used} used this hour.`}
                   >
                     <Switch
                       checked={settings.computerAccess}
@@ -375,77 +394,74 @@ export function Settings({
                       label="Computer access"
                     />
                   </Row>
+                  <Row title="Reply notifications" description={permissionLabel()}>
+                    <Switch
+                      checked={settings.notifyReplies}
+                      onChange={(next) => void toggleNotifications(next)}
+                      label="Reply notifications"
+                    />
+                  </Row>
                 </div>
-              </section>
-            ) : null}
 
-            {section === "keys" ? (
-              <section className="settings-section" aria-label="API keys">
-                <p className="settings-label">Your own keys</p>
-                <p className="settings-note">
-                  Keys stay in this browser and are sent straight to the provider — never to a server of ours.
-                </p>
+                <div className="pref-sub">
+                  <p className="settings-label">System prompt</p>
+                  <p className="settings-note">
+                    Added to the assistant’s instructions on every message. Empty means the default assistant.
+                  </p>
+                  <label className="sr-only" htmlFor="system-prompt">
+                    System prompt
+                  </label>
+                  <textarea
+                    id="system-prompt"
+                    className="pref-textarea"
+                    rows={5}
+                    maxLength={4000}
+                    placeholder="Be concise. Prefer short paragraphs and concrete examples."
+                    value={settings.systemPrompt}
+                    onChange={(event) => onSettingsChange({ systemPrompt: event.target.value })}
+                  />
+                  <div className="pref-textarea-foot">
+                    <span>{settings.systemPrompt.length} / 4000</span>
+                    <button
+                      type="button"
+                      className="pref-link"
+                      onClick={() => onSettingsChange({ systemPrompt: "" })}
+                      disabled={!settings.systemPrompt}
+                    >
+                      Reset
+                    </button>
+                  </div>
+                </div>
 
-                <div className="key-card">
-                  <div className="key-card-head">
-                    <span className="key-card-name">Google Gemini</span>
-                    <span className={`key-status${settings.geminiKey ? " is-set" : ""}`}>
-                      <span className="dot" aria-hidden="true" />
-                      {settings.geminiKey ? "Key saved" : "No key"}
+                <div className="activity-card">
+                  <div className="activity-head">
+                    <p className="settings-label">Days you wrote</p>
+                    <span className="activity-streak">
+                      {streak === 0 ? "No streak yet" : `${streak} day${streak === 1 ? "" : "s"} in a row`}
                     </span>
                   </div>
-
-                  <div className="key-input">
-                    <input
-                      type={revealKey ? "text" : "password"}
-                      value={settings.geminiKey}
-                      placeholder="AIza…"
-                      aria-label="Gemini API key"
-                      autoComplete="off"
-                      spellCheck={false}
-                      onChange={(event) => onSettingsChange({ geminiKey: event.target.value })}
-                    />
-                    <button
-                      type="button"
-                      className="icon-btn tiny"
-                      onClick={() => setRevealKey((value) => !value)}
-                      aria-label={revealKey ? "Hide key" : "Show key"}
-                    >
-                      {revealKey ? <EyeOffIcon /> : <EyeIcon />}
-                    </button>
+                  <div
+                    className="activity-strip"
+                    role="img"
+                    aria-label={`${activeDays} of the last 14 days had a message. Current streak: ${streak}.`}
+                  >
+                    {days.map((day) => (
+                      <span
+                        key={day.key}
+                        className={`activity-day${day.active ? " is-on" : ""}`}
+                        title={`${day.label}${day.active ? " — wrote" : ""}`}
+                      />
+                    ))}
                   </div>
-
-                  <p className="key-note">
-                    Select Gemini as the provider to use it. Requests go from this browser to
-                    generativelanguage.googleapis.com and cost your own quota.
-                  </p>
-
-                  <div className="key-card-foot">
-                    <a
-                      className="pref-link"
-                      href="https://aistudio.google.com/app/apikey"
-                      target="_blank"
-                      rel="noreferrer noopener"
-                    >
-                      Get a Gemini key
-                    </a>
-                    <button
-                      type="button"
-                      className="pref-link danger"
-                      onClick={() => onSettingsChange({ geminiKey: "" })}
-                      disabled={!settings.geminiKey}
-                    >
-                      Remove key
-                    </button>
-                  </div>
+                  <p className="settings-note">Last 14 days, counted when you send a message. Stored only here.</p>
                 </div>
               </section>
             ) : null}
 
-            {section === "appearance" ? (
+            {tab === "appearance" ? (
               <section className="settings-section" aria-label="Appearance">
                 <p className="settings-label">Appearance</p>
-                <p className="settings-note">Pick a theme, an accent and how wide the conversation sits.</p>
+                <p className="settings-note">Changes apply live. The palette is the app’s existing one.</p>
 
                 <div className="theme-grid">
                   {(["dark", "light"] as Theme[]).map((theme) => (
@@ -517,55 +533,96 @@ export function Settings({
               </section>
             ) : null}
 
-            {section === "prompt" ? (
-              <section className="settings-section" aria-label="System prompt">
-                <p className="settings-label">System prompt</p>
+            {tab === "models" ? (
+              <section className="settings-section" aria-label="Models">
+                <p className="settings-label">Models</p>
                 <p className="settings-note">
-                  Added to the assistant’s instructions on every message. Leave it empty for the default assistant.
+                  What each model can read, and whether this host can actually run it right now.
                 </p>
-                <label className="sr-only" htmlFor="system-prompt">
-                  System prompt
-                </label>
-                <textarea
-                  id="system-prompt"
-                  className="pref-textarea"
-                  rows={7}
-                  maxLength={4000}
-                  placeholder="Be concise. Prefer short paragraphs and concrete examples."
-                  value={settings.systemPrompt}
-                  onChange={(event) => onSettingsChange({ systemPrompt: event.target.value })}
-                />
-                <div className="pref-textarea-foot">
-                  <span>{settings.systemPrompt.length} / 4000</span>
-                  <button
-                    type="button"
-                    className="pref-link"
-                    onClick={() => onSettingsChange({ systemPrompt: "" })}
-                    disabled={!settings.systemPrompt}
-                  >
-                    Reset
-                  </button>
+
+                {MODELS.map((option) => {
+                  const readiness = modelReadiness(option);
+                  return (
+                    <label
+                      key={option.id}
+                      className={`setting-option${modelId === option.id ? " is-active" : ""}`}
+                    >
+                      <input
+                        type="radio"
+                        name="model"
+                        value={option.id}
+                        checked={modelId === option.id}
+                        onChange={() => onModelChange(option.id)}
+                      />
+                      <span className="setting-copy">
+                        <span className="setting-name">
+                          {option.name}
+                          {option.vision ? <span className="badge">Images</span> : null}
+                          <span className={`model-ready model-ready--${readiness.tone}`}>{readiness.label}</span>
+                        </span>
+                        <span className="setting-desc">{option.detail}</span>
+                      </span>
+                    </label>
+                  );
+                })}
+
+                <div className="key-card">
+                  <div className="key-card-head">
+                    <span className="key-card-name">Google Gemini key</span>
+                    <span className={`key-status${settings.geminiKey ? " is-set" : ""}`}>
+                      <span className="dot" aria-hidden="true" />
+                      {settings.geminiKey ? "Key saved" : "No key"}
+                    </span>
+                  </div>
+
+                  <div className="key-input">
+                    <input
+                      type={revealKey ? "text" : "password"}
+                      value={settings.geminiKey}
+                      placeholder="AIza…"
+                      aria-label="Gemini API key"
+                      autoComplete="off"
+                      spellCheck={false}
+                      onChange={(event) => onSettingsChange({ geminiKey: event.target.value })}
+                    />
+                    <button
+                      type="button"
+                      className="icon-btn tiny"
+                      onClick={() => setRevealKey((value) => !value)}
+                      aria-label={revealKey ? "Hide key" : "Show key"}
+                    >
+                      {revealKey ? <EyeOffIcon /> : <EyeIcon />}
+                    </button>
+                  </div>
+
+                  <p className="key-note">
+                    Keys stay in this browser and go straight to generativelanguage.googleapis.com. They cost your
+                    own quota.
+                  </p>
+
+                  <div className="key-card-foot">
+                    <a
+                      className="pref-link"
+                      href="https://aistudio.google.com/app/apikey"
+                      target="_blank"
+                      rel="noreferrer noopener"
+                    >
+                      Get a Gemini key
+                    </a>
+                    <button
+                      type="button"
+                      className="pref-link danger"
+                      onClick={() => onSettingsChange({ geminiKey: "" })}
+                      disabled={!settings.geminiKey}
+                    >
+                      Remove key
+                    </button>
+                  </div>
                 </div>
               </section>
             ) : null}
 
-            {section === "notifications" ? (
-              <section className="settings-section" aria-label="Notifications">
-                <p className="settings-label">Notifications</p>
-                <p className="settings-note">
-                  Get a desktop notification when a reply lands while you’re in another tab.
-                </p>
-                <Row title="Reply notifications" description={permissionLabel()}>
-                  <Switch
-                    checked={settings.notifyReplies}
-                    onChange={(next) => void toggleNotifications(next)}
-                    label="Reply notifications"
-                  />
-                </Row>
-              </section>
-            ) : null}
-
-            {section === "data" ? (
+            {tab === "data" ? (
               <section className="settings-section" aria-label="Data">
                 <p className="settings-label">Data</p>
                 <p className="settings-note">
@@ -601,6 +658,7 @@ export function Settings({
 
                 <div className="pref-danger">
                   <p className="pref-danger-title">Clear everything</p>
+                  <p className="pref-hint">This removes every chat from this browser. It cannot be undone.</p>
                   <button
                     type="button"
                     className={`btn${confirmClear ? " btn--danger" : ""}`}
@@ -617,6 +675,11 @@ export function Settings({
                     <TrashIcon />
                     {confirmClear ? "Click again to delete everything" : "Delete all chats"}
                   </button>
+                  {confirmClear ? (
+                    <button type="button" className="pref-link" onClick={() => setConfirmClear(false)}>
+                      Keep my chats
+                    </button>
+                  ) : null}
                 </div>
               </section>
             ) : null}
