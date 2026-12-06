@@ -31,10 +31,12 @@ function renderInline(text: string): ReactNode[] {
   const nodes: ReactNode[] = [];
   let last = 0;
   let key = 0;
-  INLINE.lastIndex = 0;
+  // A fresh matcher per call: a shared /g regex is reset by the recursive
+  // calls below, which would rewind this loop to the same match forever.
+  const pattern = new RegExp(INLINE.source, "g");
   let match: RegExpExecArray | null;
 
-  while ((match = INLINE.exec(text)) !== null) {
+  while ((match = pattern.exec(text)) !== null) {
     const token = match[0];
     if (match.index > last) nodes.push(text.slice(last, match.index));
     last = match.index + token.length;
