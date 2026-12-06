@@ -12,6 +12,7 @@ import {
 } from "../lib/computer";
 import { SearchUnavailableError, searchPrompt, searchWeb } from "../lib/search";
 import { selectContext } from "../lib/context";
+import { rateLimitDelaySeconds } from "../lib/retry";
 import { uid } from "../lib/utils";
 
 interface StartOptions {
@@ -25,6 +26,8 @@ interface StartOptions {
 }
 
 const FLUSH_MS = 48;
+/** A reply that has produced nothing for this long is reported as waiting. */
+const STALL_MS = 25_000;
 
 /** A short, readable name derived from the first thing the user asked. */
 export function autoTitle(text: string): string {
@@ -70,6 +73,10 @@ export function useChatStream(
 ) {
   const [streamingId, setStreamingId] = useState<string | null>(null);
   const [searchingId, setSearchingId] = useState<string | null>(null);
+  const [stalled, setStalled] = useState(false);
+  const stalledRef = useRef(false);
+  const lastActivityRef = useRef(0);
+  const watchdogRef = useRef<number | null>(null);
   const controllerRef = useRef<AbortController | null>(null);
   const currentRef = useRef<{ chatId: string; messageId: string } | null>(null);
   const bufferRef = useRef("");
@@ -80,6 +87,21 @@ export function useChatStream(
     if (timerRef.current !== null) {
       window.clearInterval(timerRef.current);
       timerRef.current = null;
+    }
+  }
+
+  function clearWatchdog() {
+    if (watchdogRef.current !== null) {
+      window.clearInterval(watchdogRef.current);
+      watchdogRef.current = null;
+    }
+  }
+
+  function markActivity() {
+    lastActivityRef.current = Date.now();
+    if (stalledRef.current) {
+      stalledRef.current = false;
+      setStalled(false);
     }
   }
 
@@ -117,6 +139,9 @@ export function useChatStream(
     controllerRef.current?.abort();
     controllerRef.current = null;
     clearTimer();
+    clearWatchdog();
+    setStalled(false);
+    stalledRef.current = false;
     setStreamingId(null);
     setSearchingId(null);
     if (!current) return;
@@ -172,6 +197,7 @@ export function useChatStream(
                   stopped: false,
                   pending: true,
                   error: undefined,
+                  retryAt: undefined,
                   sources: undefined,
                   ...contextFields,
                 }
@@ -191,6 +217,17 @@ export function useChatStream(
     });
 
     setStreamingId(messageId);
+    setStalled(false);
+    stalledRef.current = false;
+    lastActivityRef.current = Date.now();
+    clearWatchdog();
+    watchdogRef.current = window.setInterval(() => {
+      if (!currentRef.current) return;
+      if (Date.now() - lastActivityRef.current < STALL_MS) return;
+      if (stalledRef.current) return;
+      stalledRef.current = true;
+      setStalled(true);
+    }, 5_000);
     const controller = new AbortController();
     controllerRef.current = controller;
     timerRef.current = window.setInterval(flush, FLUSH_MS);
@@ -247,6 +284,7 @@ export function useChatStream(
           onDelta: (text) => {
             if (runRef.current !== runId) return;
             bufferRef.current += text;
+            markActivity();
           },
         });
         if (runRef.current !== runId || controller.signal.aborted) return;
@@ -285,6 +323,9 @@ export function useChatStream(
       if (runRef.current !== runId || controller.signal.aborted) return;
 
       clearTimer();
+      clearWatchdog();
+      setStalled(false);
+      stalledRef.current = false;
       currentRef.current = null;
       controllerRef.current = null;
       setStreamingId(null);
@@ -305,13 +346,16 @@ export function useChatStream(
               error: "The model returned an empty reply. Try again or switch models.",
             };
           }
-          return { ...message, pending: false };
+          return { ...message, pending: false, retryAt: undefined, retryAttempt: undefined };
         }),
       }));
     } catch (error) {
       if (runRef.current !== runId || controller.signal.aborted) return;
 
       clearTimer();
+      clearWatchdog();
+      setStalled(false);
+      stalledRef.current = false;
       bufferRef.current = "";
       currentRef.current = null;
       controllerRef.current = null;
@@ -319,10 +363,20 @@ export function useChatStream(
       setSearchingId(null);
 
       const message = aiErrorMessage(error, providerName(modelById(modelId).provider));
+      const rateLimited = rateLimitDelaySeconds(error);
       patchChat(chatId, (chat) => ({
         ...chat,
         messages: chat.messages.map((item) =>
-          item.id === messageId ? { ...item, error: message, pending: false, stopped: false } : item,
+          item.id === messageId
+            ? {
+                ...item,
+                error: message,
+                pending: false,
+                stopped: false,
+                retryAt: rateLimited ? Date.now() + rateLimited * 1000 : undefined,
+                retryAttempt: rateLimited ? (item.retryAttempt ?? 0) + 1 : undefined,
+              }
+            : item,
         ),
       }));
     }
@@ -332,9 +386,10 @@ export function useChatStream(
     () => () => {
       controllerRef.current?.abort();
       clearTimer();
+      clearWatchdog();
     },
     [],
   );
 
-  return { streamingId, searchingId, start, stop };
+  return { streamingId, searchingId, stalled, start, stop };
 }
