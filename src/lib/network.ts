@@ -39,4 +39,10 @@ export const NETWORK_LINKS: NetworkLink[] = [
     description: "Greyout — still being built",
     badge: "Coming soon",
   },
+  {
+    id: "music",
+    name: "Unblocked music",
+    description: "Stream any track, unblocked",
+    badge: "Coming soon",
+  },
 ];

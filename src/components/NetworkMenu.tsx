@@ -8,6 +8,7 @@ import {
   GameIcon,
   GlobeIcon,
   GridIcon,
+  MusicIcon,
   SparkIcon,
 } from "./icons";
 
@@ -17,6 +18,7 @@ const ICONS: Record<string, ReactNode> = {
   chat: <ChatBubbleIcon />,
   ai: <SparkIcon />,
   proxy: <GlobeIcon />,
+  music: <MusicIcon />,
 };
 
 export function NetworkMenu() {
