@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Feedback, Chat, Message } from "../types";
 import { modelName } from "../types";
 import { formatClock, formatFullDate } from "../lib/dates";
@@ -6,17 +6,19 @@ import { copyText } from "../lib/utils";
 import {
   CheckIcon,
   CopyIcon,
-  DownloadIcon,
   GlobeIcon,
+  MoreIcon,
   PencilIcon,
   RefreshIcon,
   ShareIcon,
   TrashIcon,
 } from "./icons";
-import { ArrowDownIcon, ThumbsDownIcon, ThumbsUpIcon } from "./transcriptIcons";
+import { ArrowDownIcon, PinIcon, ThumbsDownIcon, ThumbsUpIcon } from "./transcriptIcons";
 import { RichText } from "./RichText";
 import { ShareDialog } from "./ShareDialog";
+import { ActionMenu } from "./ActionMenu";
 import "../transcript.css";
+import "../panels.css";
 
 interface ChatViewProps {
   chat: Chat;
@@ -26,6 +28,7 @@ interface ChatViewProps {
   onRegenerate: (messageId: string) => void;
   onEdit: (messageId: string, content: string) => void;
   onFeedback: (messageId: string, value: Feedback) => void;
+  onTogglePin: () => void;
   onExport: () => void;
   onDelete: () => void;
   onNotify: (message: string) => void;
@@ -42,6 +45,7 @@ export function ChatView({
   onRegenerate,
   onEdit,
   onFeedback,
+  onTogglePin,
   onExport,
   onDelete,
   onNotify,
@@ -56,6 +60,7 @@ export function ChatView({
   const [shareOpen, setShareOpen] = useState(false);
   const [showJump, setShowJump] = useState(false);
   const [editing, setEditing] = useState<{ id: string; text: string } | null>(null);
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
 
   function handleScroll() {
     const element = scrollRef.current;
@@ -156,6 +161,15 @@ export function ChatView({
     });
   }
 
+  // A reply can point back at the first message that was actually sent; the
+  // notice belongs above that message, not above the reply.
+  const cutPoints = new Map<string, number>();
+  for (const message of chat.messages) {
+    if (message.contextFrom && (message.contextDropped ?? 0) > 0) {
+      cutPoints.set(message.contextFrom, Math.max(cutPoints.get(message.contextFrom) ?? 0, message.contextDropped ?? 0));
+    }
+  }
+
   function saveEditing() {
     if (!editing) return;
     const text = editing.text.trim();
@@ -187,23 +201,40 @@ export function ChatView({
           <button
             type="button"
             className="icon-btn"
-            onClick={onExport}
-            aria-label="Export chat as Markdown"
-            title="Export as Markdown"
+            aria-label="More chat actions"
+            title="More actions"
+            aria-haspopup="menu"
+            aria-expanded={menu !== null}
+            onClick={(event) => {
+              if (menu) {
+                setMenu(null);
+                return;
+              }
+              const rect = event.currentTarget.getBoundingClientRect();
+              setMenu({ x: rect.right - 188, y: rect.bottom + 6 });
+            }}
           >
-            <DownloadIcon />
-          </button>
-          <button
-            type="button"
-            className="icon-btn danger"
-            onClick={onDelete}
-            aria-label="Delete this chat"
-            title="Delete chat"
-          >
-            <TrashIcon />
+            <MoreIcon />
           </button>
         </div>
       </header>
+
+      <ActionMenu
+        open={menu !== null}
+        x={menu?.x ?? 0}
+        y={menu?.y ?? 0}
+        label="Chat actions"
+        actions={[
+          {
+            label: chat.pinned ? "Unpin from top" : "Pin to top",
+            icon: <PinIcon filled={chat.pinned} />,
+            onSelect: onTogglePin,
+          },
+          { label: "Export as Markdown", icon: <ShareIcon />, onSelect: onExport },
+          { label: "Delete chat", icon: <TrashIcon />, danger: true, onSelect: onDelete },
+        ]}
+        onClose={() => setMenu(null)}
+      />
 
       <p className="sr-only" aria-live="polite">
         {streamingId ? "Replying…" : "Reply ready."}
@@ -225,10 +256,18 @@ export function ChatView({
           const isEditing = editing?.id === message.id;
           const isAssistant = message.role === "assistant";
 
+          const cutHere = cutPoints.get(message.id) ?? 0;
+
           return (
+            <Fragment key={message.id}>
+            {cutHere ? (
+              <div className="context-cut" role="note">
+                Earlier messages aren’t included in this reply
+                {cutHere === 1 ? " (1 older message)" : ` (${cutHere} older messages)`}.
+              </div>
+            ) : null}
             <article
               className={`msg msg--${message.role}`}
-              key={message.id}
               data-role={message.role}
               data-msg-id={message.id}
             >
@@ -403,6 +442,7 @@ export function ChatView({
                 )}
               </div>
             </article>
+            </Fragment>
           );
         })}
       </div>
