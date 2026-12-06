@@ -108,23 +108,61 @@ export function computeStreak(activity: string[], now = new Date()): StreakSumma
 }
 
 export interface ChatGroup {
+  id: string;
   label: string;
   chats: Chat[];
 }
 
+const DAY_MS = 86_400_000;
+
+/**
+ * Pinned chats first in a stable order, then today, yesterday, the last week,
+ * the last month, and one group per earlier calendar month. Empty groups are
+ * dropped so the sidebar never shows a heading with nothing under it.
+ */
 export function groupChats(chats: Chat[], now = new Date()): ChatGroup[] {
   const todayStart = startOfDay(now).getTime();
-  const buckets: Record<string, Chat[]> = { Today: [], Yesterday: [], "Previous 7 days": [], Older: [] };
+  const groups: ChatGroup[] = [];
 
-  for (const chat of chats) {
-    const days = Math.round((todayStart - startOfDay(new Date(chat.updatedAt)).getTime()) / 86_400_000);
-    if (days <= 0) buckets.Today.push(chat);
-    else if (days === 1) buckets.Yesterday.push(chat);
-    else if (days < 7) buckets["Previous 7 days"].push(chat);
-    else buckets.Older.push(chat);
+  const pinned = chats
+    .filter((chat) => chat.pinned)
+    .sort((a, b) => (a.pinnedAt ?? a.updatedAt) - (b.pinnedAt ?? b.updatedAt));
+  if (pinned.length > 0) groups.push({ id: "pinned", label: "Pinned", chats: pinned });
+
+  const buckets = new Map<string, { label: string; chats: Chat[] }>();
+  const recent = chats.filter((chat) => !chat.pinned).sort((a, b) => b.updatedAt - a.updatedAt);
+
+  for (const chat of recent) {
+    const days = Math.round((todayStart - startOfDay(new Date(chat.updatedAt)).getTime()) / DAY_MS);
+    let id: string;
+    let label: string;
+
+    if (days <= 0) {
+      id = "today";
+      label = "Today";
+    } else if (days === 1) {
+      id = "yesterday";
+      label = "Yesterday";
+    } else if (days <= 7) {
+      id = "last-week";
+      label = "Previous 7 days";
+    } else if (days <= 30) {
+      id = "last-month";
+      label = "Previous 30 days";
+    } else {
+      const date = new Date(chat.updatedAt);
+      id = `month-${date.getFullYear()}-${date.getMonth()}`;
+      label = date.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+    }
+
+    const bucket = buckets.get(id) ?? { label, chats: [] };
+    bucket.chats.push(chat);
+    buckets.set(id, bucket);
   }
 
-  return Object.entries(buckets)
-    .map(([label, list]) => ({ label, chats: [...list].sort((a, b) => b.updatedAt - a.updatedAt) }))
-    .filter((group) => group.chats.length > 0);
+  for (const [id, bucket] of buckets) {
+    groups.push({ id, label: bucket.label, chats: [...bucket.chats].sort((a, b) => b.updatedAt - a.updatedAt) });
+  }
+
+  return groups;
 }
