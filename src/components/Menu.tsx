@@ -1,18 +1,37 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { CheckIcon, ChevronIcon } from "./icons";
+import { isRovingKey, nextIndex } from "../lib/tabs";
 
 interface PopoverProps {
   label: string;
   title: string;
   icon?: ReactNode;
   className?: string;
+  /** Increment to open the menu from a slash command. */
+  openSignal?: number;
+  /** Screenshot-free hooks for tests and the browser checks. */
+  menuLabel?: string;
   children: (close: () => void) => ReactNode;
 }
 
-export function Popover({ label, title, icon, className = "", children }: PopoverProps) {
+export function Popover({
+  label,
+  title,
+  icon,
+  className = "",
+  openSignal = 0,
+  menuLabel,
+  children,
+}: PopoverProps) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const id = useId();
+
+  useEffect(() => {
+    if (openSignal > 0) setOpen(true);
+  }, [openSignal]);
 
   useEffect(() => {
     if (!open) return;
@@ -20,13 +39,47 @@ export function Popover({ label, title, icon, className = "", children }: Popove
     function onPointerDown(event: PointerEvent) {
       if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
     }
+    function closeAndReturnFocus() {
+      setOpen(false);
+      window.requestAnimationFrame(() => buttonRef.current?.focus());
+    }
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") setOpen(false);
+      if (event.key === "Escape") {
+        event.stopPropagation();
+        closeAndReturnFocus();
+        return;
+      }
+      const panel = panelRef.current;
+      if (!panel) return;
+      const items = Array.from(
+        panel.querySelectorAll<HTMLElement>('[role^="menuitem"]:not([disabled]), [data-menu-item]'),
+      ).filter((item) => item.offsetParent !== null);
+      if (items.length === 0) return;
+
+      if (event.key === "Tab") {
+        setOpen(false);
+        return;
+      }
+      if (!isRovingKey(event.key, "vertical")) return;
+
+      event.preventDefault();
+      const current = items.indexOf(document.activeElement as HTMLElement);
+      const next = nextIndex(current, event.key, items.length, "vertical");
+      items[next]?.focus();
     }
 
     document.addEventListener("pointerdown", onPointerDown);
     document.addEventListener("keydown", onKeyDown);
+    const frame = window.requestAnimationFrame(() => {
+      const panel = panelRef.current;
+      const first = panel?.querySelector<HTMLElement>(
+        '[role^="menuitem"]:not([disabled]), [data-menu-item]',
+      );
+      first?.focus();
+    });
+
     return () => {
+      window.cancelAnimationFrame(frame);
       document.removeEventListener("pointerdown", onPointerDown);
       document.removeEventListener("keydown", onKeyDown);
     };
@@ -35,6 +88,7 @@ export function Popover({ label, title, icon, className = "", children }: Popove
   return (
     <div className={`picker${className ? ` ${className}` : ""}`} ref={rootRef}>
       <button
+        ref={buttonRef}
         type="button"
         className={`picker-btn${open ? " is-open" : ""}`}
         aria-haspopup="menu"
@@ -53,7 +107,7 @@ export function Popover({ label, title, icon, className = "", children }: Popove
       </button>
 
       {open ? (
-        <div className="picker-panel" id={id} role="menu" aria-label={title}>
+        <div className="picker-panel" id={id} role="menu" aria-label={menuLabel ?? title} ref={panelRef}>
           <p className="picker-title">{title}</p>
           {children(() => setOpen(false))}
         </div>
@@ -80,6 +134,7 @@ export function MenuItem({
       type="button"
       role="menuitemradio"
       aria-checked={selected}
+      tabIndex={-1}
       className={`picker-item${selected ? " is-active" : ""}`}
       onClick={onClick}
     >
