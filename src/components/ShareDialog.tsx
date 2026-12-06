@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import type { Chat } from "../types";
 import { chatToMarkdown, chatToPlainText, copyText, downloadFile, slugify } from "../lib/utils";
+import { createShareLink, toSharedChat } from "../lib/share";
 import { CheckIcon, CopyIcon, DownloadIcon, ShareIcon, XIcon } from "./icons";
+import { LinkIcon } from "./transcriptIcons";
 
 interface ShareDialogProps {
   chat: Chat;
@@ -9,12 +11,14 @@ interface ShareDialogProps {
   onNotify: (message: string) => void;
 }
 
-type Copied = "text" | "markdown" | null;
+type Copied = "link" | "text" | "markdown" | null;
 
 export function ShareDialog({ chat, onClose, onNotify }: ShareDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const timerRef = useRef<number | null>(null);
   const [copied, setCopied] = useState<Copied>(null);
+  const [busy, setBusy] = useState(false);
+  const [linkError, setLinkError] = useState<string | null>(null);
   const canNativeShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
 
   useEffect(() => {
@@ -32,6 +36,32 @@ export function ShareDialog({ chat, onClose, onNotify }: ShareDialogProps) {
     setCopied(kind);
     if (timerRef.current !== null) window.clearTimeout(timerRef.current);
     timerRef.current = window.setTimeout(() => setCopied(null), 1600);
+  }
+
+  async function copyLink() {
+    setLinkError(null);
+    setBusy(true);
+    const link = await createShareLink(chat);
+    setBusy(false);
+
+    if (!link.ok) {
+      if (link.reason === "empty") {
+        onNotify("There’s nothing to share yet — send a message first.");
+        return;
+      }
+      const chars = chat.messages.reduce((total, message) => total + message.content.length, 0);
+      setLinkError(
+        `This conversation is too long for a link (${chars.toLocaleString()} characters). Chat apps cut long URLs off, so the link would arrive broken. Download the transcript instead — the buttons below still work.`,
+      );
+      return;
+    }
+
+    const ok = await copyText(link.url);
+    if (!ok) {
+      onNotify("Couldn’t copy the link to the clipboard.");
+      return;
+    }
+    flash("link");
   }
 
   async function copyTranscript() {
@@ -60,9 +90,14 @@ export function ShareDialog({ chat, onClose, onNotify }: ShareDialogProps) {
     }
   }
 
-  function download() {
+  function downloadMarkdown() {
     downloadFile(`${slugify(chat.title)}.md`, chatToMarkdown(chat), "text/markdown;charset=utf-8");
     onNotify("Transcript downloaded.");
+  }
+
+  function downloadJson() {
+    downloadFile(`${slugify(chat.title)}.json`, JSON.stringify(toSharedChat(chat), null, 2), "application/json");
+    onNotify("Conversation exported as JSON.");
   }
 
   return (
@@ -90,6 +125,22 @@ export function ShareDialog({ chat, onClose, onNotify }: ShareDialogProps) {
         </header>
 
         <div className="share-list">
+          <button type="button" className="share-option" onClick={() => void copyLink()} disabled={busy}>
+            <span className="share-option-icon" aria-hidden="true">
+              {copied === "link" ? <CheckIcon /> : <LinkIcon />}
+            </span>
+            <span className="share-option-text">
+              <span className="share-option-title">{copied === "link" ? "Link copied" : "Copy share link"}</span>
+              <span className="share-option-desc">A read-only copy that opens in this app</span>
+            </span>
+          </button>
+
+          {linkError ? (
+            <p className="share-error" role="alert">
+              {linkError}
+            </p>
+          ) : null}
+
           <button type="button" className="share-option" onClick={() => void copyTranscript()}>
             <span className="share-option-icon" aria-hidden="true">
               {copied === "text" ? <CheckIcon /> : <CopyIcon />}
@@ -122,19 +173,30 @@ export function ShareDialog({ chat, onClose, onNotify }: ShareDialogProps) {
             </button>
           ) : null}
 
-          <button type="button" className="share-option" onClick={download}>
+          <button type="button" className="share-option" onClick={downloadMarkdown}>
             <span className="share-option-icon" aria-hidden="true">
               <DownloadIcon />
             </span>
             <span className="share-option-text">
               <span className="share-option-title">Download .md</span>
-              <span className="share-option-desc">Save the transcript as a file</span>
+              <span className="share-option-desc">Save the transcript as Markdown</span>
+            </span>
+          </button>
+
+          <button type="button" className="share-option" onClick={downloadJson}>
+            <span className="share-option-icon" aria-hidden="true">
+              <DownloadIcon />
+            </span>
+            <span className="share-option-text">
+              <span className="share-option-title">Download .json</span>
+              <span className="share-option-desc">The same payload the link would carry</span>
             </span>
           </button>
         </div>
 
         <p className="share-note">
-          Chats live in this browser, so sharing copies the conversation instead of linking to it.
+          Chats live in this browser. A share link carries an encoded copy of this conversation — anyone who opens it
+          sees a read-only transcript and can continue it in their own browser.
         </p>
       </div>
     </dialog>
