@@ -15,6 +15,8 @@ import { Hero } from "./components/Hero";
 import { Settings as SettingsDialog } from "./components/Settings";
 import { Sidebar } from "./components/Sidebar";
 import { Toast, type ToastData } from "./components/Toast";
+import { ShareDialog } from "./components/ShareDialog";
+import { SharedUnavailable, SharedView } from "./components/SharedView";
 import { MenuIcon } from "./components/icons";
 import { useChatStream } from "./hooks/useChatStream";
 import { useMediaQuery } from "./hooks/useMediaQuery";
@@ -23,6 +25,8 @@ import { attachmentContext, attachmentMeta } from "./lib/attachments";
 import { dataFilename, exportData } from "./lib/data";
 import { dayKey } from "./lib/dates";
 import { parseState, storageAvailable } from "./lib/storage";
+import { CONTEXT_CHAR_LIMIT, historyChars } from "./lib/context";
+import { SHARE_HASH, decodeShare, type SharedChat } from "./lib/share";
 import { chatToMarkdown, downloadFile, slugify, truncate, uid } from "./lib/utils";
 
 interface ToastState extends ToastData {
@@ -32,7 +36,8 @@ interface ToastState extends ToastData {
 }
 
 export default function App() {
-  const [state, setState] = usePersistentState();
+  const [storageWarning, setStorageWarning] = useState(false);
+  const [state, setState] = usePersistentState(() => setStorageWarning(true));
   const [toast, setToast] = useState<ToastState | null>(null);
   // While an undo toast is up, other notices wait their turn instead of
   // replacing the only way to undo the edit that produced it.
@@ -51,11 +56,16 @@ export default function App() {
   const [files, setFiles] = useState<Attachment[]>([]);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [shareChatId, setShareChatId] = useState<string | null>(null);
+  const [shared, setShared] = useState<{ status: "idle" | "loading" | "ready" | "invalid"; chat?: SharedChat }>({
+    status: "idle",
+  });
   const [storageOk] = useState(storageAvailable);
   const isMobile = useMediaQuery("(max-width: 960px)");
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const burgerRef = useRef<HTMLButtonElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
   const wasSidebarOpen = useRef(false);
   const previousStreamingRef = useRef<string | null>(null);
   const lastStreamChatRef = useRef<string | null>(null);
@@ -65,6 +75,14 @@ export default function App() {
     [state.chats, state.activeId],
   );
   const model = modelById(state.prefs.model);
+  const shareChat = useMemo(
+    () => state.chats.find((chat) => chat.id === shareChatId) ?? null,
+    [state.chats, shareChatId],
+  );
+  const contextChars = useMemo(
+    () => historyChars((activeChat?.messages ?? []).map((message) => ({ content: message.content }))),
+    [activeChat],
+  );
 
   const streamingChatId = useMemo(() => {
     if (!streamingId) return null;
@@ -137,6 +155,31 @@ export default function App() {
     };
   }, [streamingId, state.chats, state.activeId, state.settings.notifyReplies, setState]);
 
+  // A #share= link opens a read-only transcript instead of the local app.
+  useEffect(() => {
+    let alive = true;
+
+    async function readHash() {
+      const hash = window.location.hash;
+      if (!hash.startsWith(SHARE_HASH)) {
+        if (alive) setShared({ status: "idle" });
+        return;
+      }
+      if (alive) setShared({ status: "loading" });
+      const decoded = await decodeShare(hash.slice(SHARE_HASH.length));
+      if (!alive) return;
+      setShared(decoded ? { status: "ready", chat: decoded } : { status: "invalid" });
+    }
+
+    void readHash();
+    const onChange = () => void readHash();
+    window.addEventListener("hashchange", onChange);
+    return () => {
+      alive = false;
+      window.removeEventListener("hashchange", onChange);
+    };
+  }, []);
+
   function openSettings() {
     setSidebarOpen(false);
     setSettingsOpen(true);
@@ -174,7 +217,8 @@ export default function App() {
     };
     const history: ChatTurn[] = [
       ...(activeChat?.messages ?? [])
-        .map(({ role, content, attachments }) => ({
+        .map(({ id, role, content, attachments }) => ({
+          id,
           role,
           content,
           attachments: attachments?.filter((attachment) => attachment.kind === "image"),
@@ -254,10 +298,11 @@ export default function App() {
 
     setState((previous) => {
       const remaining = previous.chats.filter((chat) => chat.id !== id);
+      const next = [...remaining].sort((a, b) => b.updatedAt - a.updatedAt)[0]?.id ?? null;
       return {
         ...previous,
         chats: remaining,
-        activeId: previous.activeId === id ? (remaining[0]?.id ?? null) : previous.activeId,
+        activeId: previous.activeId === id ? next : previous.activeId,
       };
     });
     setToast({ message: "Chat deleted", deletedChat: snapshot });
@@ -278,6 +323,61 @@ export default function App() {
     setToast(null);
   }
 
+  function togglePin(id: string) {
+    const chat = state.chats.find((item) => item.id === id);
+    if (!chat) return;
+    const pinned = !chat.pinned;
+    setState((previous) => ({
+      ...previous,
+      chats: previous.chats.map((item) =>
+        item.id === id
+          ? { ...item, pinned: pinned || undefined, pinnedAt: pinned ? Date.now() : undefined }
+          : item,
+      ),
+    }));
+    notify(pinned ? "Pinned to the top of your chats." : "Unpinned.");
+  }
+
+  function openShare(id: string) {
+    setSidebarOpen(false);
+    setShareChatId(id);
+  }
+
+  function focusSearch() {
+    setSidebarOpen(true);
+    window.setTimeout(() => {
+      searchRef.current?.focus();
+      searchRef.current?.select();
+    }, 80);
+  }
+
+  function clearShareHash() {
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    setShared({ status: "idle" });
+  }
+
+  function continueShared() {
+    const source = shared.chat;
+    if (!source) return;
+    const now = Date.now();
+    const chat: Chat = {
+      id: uid("chat"),
+      title: truncate(source.title, 120) || "Shared chat",
+      createdAt: now,
+      updatedAt: now,
+      messages: source.messages.map((message) => ({
+        id: uid("msg"),
+        role: message.role,
+        content: message.content,
+        createdAt: message.createdAt,
+      })),
+    };
+    setState((previous) => ({ ...previous, chats: [chat, ...previous.chats], activeId: chat.id }));
+    clearShareHash();
+    notify("Copied into this browser. This conversation is yours to edit.");
+    window.setTimeout(() => textareaRef.current?.focus(), 80);
+  }
+
   function renameChat(id: string, title: string) {
     setState((previous) => ({
       ...previous,
@@ -292,7 +392,8 @@ export default function App() {
 
     const history: ChatTurn[] = activeChat.messages
       .slice(0, index)
-      .map(({ role, content, attachments }) => ({
+      .map(({ id, role, content, attachments }) => ({
+        id,
         role,
         content,
         attachments: attachments?.filter((attachment) => attachment.kind === "image"),
@@ -356,7 +457,8 @@ export default function App() {
     };
 
     const history: ChatTurn[] = before
-      .map(({ role, content: text, attachments }) => ({
+      .map(({ id, role, content: text, attachments }) => ({
+        id,
         role,
         content: text,
         attachments: attachments?.filter((attachment) => attachment.kind === "image"),
@@ -475,32 +577,68 @@ export default function App() {
     notify("All chats deleted.");
   }
 
-  const keyboardRef = useRef({ newChat, stop, sidebarOpen, streamingId });
-  keyboardRef.current = { newChat, stop, sidebarOpen, streamingId };
+  const keyboardRef = useRef({ newChat, stop, sidebarOpen, streamingId, settingsOpen, focusSearch });
+  keyboardRef.current = { newChat, stop, sidebarOpen, streamingId, settingsOpen, focusSearch };
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       const current = keyboardRef.current;
-      const modifier = event.metaKey || event.ctrlKey;
-      if (modifier && !event.shiftKey && event.key.toLowerCase() === "k") {
-        event.preventDefault();
-        textareaRef.current?.focus();
+
+      if (event.key === "Escape") {
+        // Menus and rename fields close themselves first and stop propagation.
+        if (current.settingsOpen) return;
+        if (current.sidebarOpen) setSidebarOpen(false);
+        else if (current.streamingId) current.stop();
         return;
       }
-      if (modifier && event.shiftKey && event.key.toLowerCase() === "o") {
+
+      const modifier = event.metaKey || event.ctrlKey;
+      if (!modifier || event.altKey) return;
+
+      // No shortcut ever fires from inside the composer or any text field.
+      const target = event.target;
+      if (target instanceof HTMLElement) {
+        const tag = target.tagName;
+        if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target.isContentEditable) return;
+      }
+
+      const key = event.key.toLowerCase();
+      if (!event.shiftKey && key === "b") {
+        event.preventDefault();
+        setSidebarOpen((open) => !open);
+        return;
+      }
+      if (event.shiftKey && key === "s") {
+        event.preventDefault();
+        current.focusSearch();
+        return;
+      }
+      if (!event.shiftKey && key === "n") {
         event.preventDefault();
         current.newChat();
         return;
       }
-      if (event.key === "Escape") {
-        if (current.sidebarOpen) setSidebarOpen(false);
-        else if (current.streamingId) current.stop();
+      if (!event.shiftKey && key === "k") {
+        event.preventDefault();
+        textareaRef.current?.focus();
       }
     }
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
+
+  if (shared.status === "ready" && shared.chat) {
+    return <SharedView shared={shared.chat} onContinue={continueShared} onDismiss={clearShareHash} />;
+  }
+
+  if (shared.status === "invalid") {
+    return <SharedUnavailable onDismiss={clearShareHash} />;
+  }
+
+  if (shared.status === "loading") {
+    return <div className="shared-view" />;
+  }
 
   return (
     <div className={`app${activeChat ? " is-chatting" : ""}`}>
@@ -509,10 +647,13 @@ export default function App() {
         activeId={state.activeId}
         open={sidebarOpen}
         isMobile={isMobile}
+        searchRef={searchRef}
         onSelect={selectChat}
         onNew={newChat}
         onDelete={deleteChat}
         onRename={renameChat}
+        onTogglePin={togglePin}
+        onShare={openShare}
         onExport={exportChatById}
         onOpenSettings={openSettings}
         onClose={() => setSidebarOpen(false)}
@@ -556,6 +697,7 @@ export default function App() {
               onRegenerate={regenerate}
               onEdit={editMessage}
               onFeedback={setFeedback}
+              onTogglePin={() => togglePin(activeChat.id)}
               onExport={exportChat}
               onDelete={() => deleteChat(activeChat.id)}
               onNotify={notify}
@@ -572,6 +714,18 @@ export default function App() {
           )}
 
           <div className="composer-tail">
+            {storageWarning ? (
+              <div className="storage-warning" role="alert">
+                <span>
+                  <strong>This conversation wasn’t saved.</strong> The browser refused to store it — storage is full
+                  or blocked. Export a copy from Settings before closing the tab.
+                </span>
+                <button type="button" onClick={() => setStorageWarning(false)}>
+                  Dismiss
+                </button>
+              </div>
+            ) : null}
+
             <Composer
               value={draft}
               onChange={setDraft}
@@ -592,6 +746,12 @@ export default function App() {
               onOpenSettings={openSettings}
               textareaRef={textareaRef}
             />
+            {contextChars > CONTEXT_CHAR_LIMIT * 0.7 ? (
+              <p className="context-meter">
+                Long conversation · <strong>{Math.round(contextChars / 1000)}k</strong> characters. Past 48k, older
+                turns are left out of replies and marked in the transcript.
+              </p>
+            ) : null}
             <p className="foot">
               {storageOk
                 ? model.provider === "gemini" && !state.settings.geminiKey
@@ -602,6 +762,10 @@ export default function App() {
           </div>
         </div>
       </main>
+
+      {shareChat ? (
+        <ShareDialog chat={shareChat} onClose={() => setShareChatId(null)} onNotify={notify} />
+      ) : null}
 
       <SettingsDialog
         open={settingsOpen}
