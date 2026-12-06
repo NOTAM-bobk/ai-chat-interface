@@ -357,6 +357,16 @@ export function GlobeIcon({ className }: IconProps) {
   );
 }
 
+export function MusicIcon({ className }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+      <path d="M9 17.5V6.5l10-2v11" {...stroke} />
+      <circle cx="6.7" cy="17.6" r="2.3" {...stroke} />
+      <circle cx="16.7" cy="15.5" r="2.3" {...stroke} />
+    </svg>
+  );
+}
+
 export function iconFor(name: "spark" | "layout" | "bug" | "rocket") {
   switch (name) {
     case "layout":
